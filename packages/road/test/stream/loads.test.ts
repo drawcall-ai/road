@@ -94,7 +94,36 @@ it("fetches a failed tile again after a while, and draws it once it arrives", as
   expect(loads.error).toBeUndefined();
 });
 
-it("forgets the failure of a tile no view wants any more once its wait is over, though a view still sees it", async () => {
+it("fetches a tile that keeps failing ever less often, reporting it once and all along", async () => {
+  const root = tileTree(file);
+  const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
+  if (!leaf) throw new Error("no leaf");
+  const failing = tileName(leaf[0], leaf[1], leaf[2]);
+  let round = 0;
+  const fetches: number[] = [];
+  const index = new RoadIndex(file, async (name) => {
+    if (name !== failing) return outputs[name] ?? new Uint8Array();
+    fetches.push(round);
+    throw new Error("offline");
+  });
+  const errors: Error[] = [];
+  const loads = new Loads(index, store(Infinity), (error) => errors.push(error));
+  const size = file.grid.size;
+  const at = view([file.grid.x + size / 2, file.grid.z + size / 2], size);
+  for (; round < 1000; round++) {
+    const refinement = refine(root, at, flatTerrain, round);
+    loads.upload(refinement.want, round);
+    loads.fetch(refinement.want, round);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (fetches.length > 0) expect(loads.error?.message).toBe("offline");
+  }
+  const waits = fetches.slice(1).map((at, i) => at - (fetches[i] ?? 0));
+  expect(waits.length).toBeGreaterThanOrEqual(3);
+  for (let i = 1; i < waits.length; i++) expect(waits[i]).toBeGreaterThan(1.9 * (waits[i - 1] ?? 0));
+  expect(errors).toHaveLength(1);
+});
+
+it("forgets the failure of a tile no view wants once its wait is over, though a view still sees it", async () => {
   const root = tileTree(file);
   const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
   if (!leaf) throw new Error("no leaf");
@@ -105,19 +134,17 @@ it("forgets the failure of a tile no view wants any more once its wait is over, 
   });
   const loads = new Loads(index, store(Infinity), () => undefined);
   const size = file.grid.size;
-  await settle(root, loads, view([file.grid.x + size / 2, file.grid.z + size / 2], size), 0);
+  const at = view([file.grid.x + size / 2, file.grid.z + size / 2], size);
+  await settle(root, loads, at, 0);
   expect(loads.error?.message).toBe("offline");
-  // Its wait over while a view still wants it, it is kept, to be fetched.
-  const node = (function find(at: TileNode): TileNode | undefined {
-    return at.name === failing ? at : at.children.map(find).find(Boolean);
-  })(root);
-  if (!node) throw new Error("no failing node");
-  node.wanted = 5000;
-  loads.fetch([], 5000);
-  expect(loads.error?.message).toBe("offline");
-  // Rounds later, a view sees it, with its parent drawing in its place, but no longer wants it: it is forgotten.
-  node.used = 10000;
-  loads.fetch([], 10000);
+  // The view backs off: it still sees the tile, with coarser ones drawing, but wants it no more.
+  at.pixels = 1e-3;
+  for (let round = 200; round < 400; round++) {
+    const refinement = refine(root, at, flatTerrain, round);
+    loads.upload(refinement.want, round);
+    loads.fetch(refinement.want, round);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
   expect(loads.error).toBeUndefined();
 });
 

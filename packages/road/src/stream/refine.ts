@@ -50,12 +50,12 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
     measure(node, terrain);
     if (!view.frustum.intersectsBox(node.box)) return;
     node.used = round;
-    if (!settled(node)) {
+    // A failed or crowded tile is wanted too, so that it is fetched again or uploaded once it can be.
+    if (!ready(node)) {
       want(node, Infinity);
-      complete = false;
+      if (!settled(node)) complete = false;
       return;
     }
-    if (!ready(node)) return;
     const error = errorFrom(node, view.eye);
     const ahead = errorFrom(node, view.ahead);
     const deeper = node.children.length > 0 && error > MAX_ERROR;
@@ -65,7 +65,7 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
     });
     // The view uses its children too, those still to draw included: no sibling's arrival evicts them.
     for (const child of seen) child.used = round;
-    if (deeper || ahead > MAX_ERROR) for (const child of seen) if (!settled(child)) want(child, Math.max(error, ahead));
+    if (deeper || ahead > MAX_ERROR) for (const child of seen) if (!ready(child)) want(child, Math.max(error, ahead));
     if (deeper && !seen.every(settled)) complete = false;
     if (deeper && seen.every(ready)) {
       for (const child of seen) visit(child);
