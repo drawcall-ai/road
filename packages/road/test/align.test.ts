@@ -1,0 +1,68 @@
+import { expect, it } from "vitest";
+import { align } from "../src/index.js";
+import { town, ground } from "./fixtures/town.js";
+
+const terrain = {
+  height: ground,
+  heightNode: () => {
+    throw new Error("the CPU never asks for TSL");
+  },
+};
+
+it("lays ramp branches beside the lane they continue and turnout branches on the track they leave", () => {
+  const ways = align(town());
+  const into = ways.get("in");
+  const branch = ways.get("ramp");
+  const out = ways.get("out");
+  if (!into || !branch || !out) throw new Error("missing ways");
+  // The ramp starts at the inner edge of the extra lane, which is the right edge of the through lanes past the junction.
+  const start = branch.sample(branch.drawn[0], 0, terrain).position;
+  const edge = out.sample(out.drawn[0], Math.max(...out.boundaries(0)), terrain).position;
+  expect(start.distanceTo(edge)).toBeLessThan(0.05);
+  const siding = ways.get("branch");
+  const main = ways.get("main");
+  if (!siding || !main) throw new Error("missing tracks");
+  const tracks = main.boundaries(main.drawn[1]);
+  const centre = ((tracks[1] ?? 0) + (tracks[2] ?? 0)) / 2;
+  const leaves = siding.sample(0, 0, terrain).position;
+  expect(leaves.distanceTo(main.sample(main.drawn[1], centre, terrain).position)).toBeLessThan(0.05);
+});
+
+it("cuts ways back at intersections and roundabouts, and joins through ways at ramps without a cut", () => {
+  const ways = align(town());
+  const high = ways.get("high");
+  if (!high) throw new Error("missing way");
+  expect(high.drawn[1]).toBeLessThan(300 - 8);
+  expect(ways.get("in")?.drawn[1]).toBeCloseTo(ways.get("in")?.way.curve.length ?? 0, 6);
+  expect(ways.has("roundabout-south")).toBe(true);
+});
+
+it("meets the junction's plane at its trim, cross slope included", () => {
+  const ways = align(town());
+  const high = ways.get("high");
+  if (!high) throw new Error("missing way");
+  const end = high.drawn[1];
+  const left = high.sample(end, -6, terrain).position;
+  const right = high.sample(end, 6, terrain).position;
+  const junction = high.way.end.junction;
+  if (!junction) throw new Error("no junction");
+  const plane = (x: number, z: number) => {
+    const h = (dx: number, dz: number) => ground(junction.at[0] + dx, junction.at[1] + dz);
+    const r = junction.reach;
+    return h(0, 0) + 0.15 + ((h(r, 0) - h(-r, 0)) / (2 * r)) * (x - junction.at[0]) + ((h(0, r) - h(0, -r)) / (2 * r)) * (z - junction.at[1]);
+  };
+  // Sidewalks drop to the road at the plate, so both edges lie on the plane.
+  expect(left.y).toBeCloseTo(plane(left.x, left.z), 6);
+  expect(right.y).toBeCloseTo(plane(right.x, right.z), 6);
+});
+
+it("holds a given height at a via point, and follows the terrain between points without one", () => {
+  const ways = align(town());
+  const main = ways.get("main");
+  const high = ways.get("high");
+  if (!main || !high) throw new Error("missing ways");
+  const turn = main.way.curve.turns[0] ?? 0;
+  expect(main.sample(turn, 0, terrain).position.y).toBeCloseTo(12, 3);
+  const [x, z] = high.way.curve.point(100);
+  expect(high.sample(100, 0, terrain).position.y).toBeCloseTo(ground(x, z) + 0.15, 2);
+});

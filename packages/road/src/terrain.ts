@@ -1,0 +1,24 @@
+import { float } from "three/tsl";
+import type { Node } from "three/webgpu";
+
+/**
+ * The ground the roads lie on, as one height function written twice: in JS for the CPU and as TSL for the GPU. Both
+ * must agree, since the GPU draws ways and flanks with the TSL one and `Alignment.sample` answers with the JS one. Both
+ * take positions in the space of the `Roads` that draws them.
+ */
+export interface Terrain {
+  height(x: number, z: number): number;
+  heightNode(x: Node<"float">, z: Node<"float">): Node<"float">;
+}
+
+/** Level ground at height 0. */
+export const flatTerrain: Terrain = {
+  height: () => 0,
+  heightNode: () => float(0),
+};
+
+/**
+ * How far a way that follows the terrain lies above it, and a terrain junction's plane above the terrain at its
+ * centre: room for a terrain mesh that only approximates its height function.
+ */
+export const CLEARANCE = 0.15;

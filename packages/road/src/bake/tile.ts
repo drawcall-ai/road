@@ -1,0 +1,230 @@
+import { bezierPoint } from "../alignment/bezier.js";
+import { STRIP_KINDS } from "../alignment/section.js";
+import type { Segment } from "../alignment/segments.js";
+import type { End, LaidJunction, LaidWay } from "../junction/network.js";
+import { widthOf } from "../junction/network.js";
+import { FORMAT, GORE, HEADER, headerSize, JUNCTION, MAGIC, MAX_ARMS, MAX_FACES, MAX_STRIPS, PLANE, sectionParts, SPAN } from "../layout.js";
+import { minPixels, pixelsFor } from "./pyramid.js";
+import type { TableBuilder } from "./tables.js";
+
+// One tile's bytes, in the GPU layout of layout.ts, and what the index says of it.
+
+export interface TileContent {
+  /** The tile's centre, which its records are relative to. */
+  origin: [number, number];
+  segments: { way: LaidWay; segment: Segment }[];
+  junctions: LaidJunction[];
+  /** Whether the level carries what only shows up close: gores, extrusions and repeats. */
+  close: boolean;
+}
+
+/** What the index records of a tile besides its address. */
+export interface TileSummary {
+  bytes: Uint8Array;
+  /** Its geometry's extent in x and z. */
+  box: [number, number, number, number];
+  /** The range of absolute heights in it, null where none; and whether anything in it follows the terrain. */
+  heights: [number, number] | null;
+  follows: boolean;
+  counts: { segments: number; ways: number; sections: number; junctions: number; gores: number; spans: number };
+}
+
+export function encodeTile(content: TileContent, tables: TableBuilder): TileSummary {
+  const { origin, close } = content;
+  const [ox, oz] = origin;
+  const ways = new Map<LaidWay, number>();
+  const sections = new Map<string, number>();
+  const sectionData: number[] = [];
+  const wayData: number[] = [];
+  const segmentData: number[] = [];
+  const spanData: number[] = [];
+  const repeatTotals = new Array<number>(tables.tables.repeats.length).fill(0);
+  const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  let heights: [number, number] | null = null;
+  let follows = false;
+  const grow = (x: number, z: number, pad: number) => {
+    box[0] = Math.min(box[0], x - pad);
+    box[1] = Math.min(box[1], z - pad);
+    box[2] = Math.max(box[2], x + pad);
+    box[3] = Math.max(box[3], z + pad);
+  };
+  const height = (y: number) => {
+    heights = heights ? [Math.min(heights[0], y), Math.max(heights[1], y)] : [y, y];
+  };
+
+  const wayIndex = (way: LaidWay): number => {
+    const known = ways.get(way);
+    if (known !== undefined) return known;
+    const index = ways.size;
+    ways.set(way, index);
+    const section = encodeSection(way, close, tables);
+    const key = section.join();
+    let offset = sections.get(key);
+    if (offset === undefined) {
+      offset = sectionData.length / 4;
+      sections.set(key, offset);
+      sectionData.push(...section);
+    }
+    const widest = way.strips.reduce((best, strip) => (strip.width > best.width ? strip : best));
+    wayData.push(way.curve.length, offset, widthOf(way), minPixels(way));
+    wayData.push(way.start.trim, way.curve.length - way.end.trim, STRIP_KINDS[widest.kind], way.ring ? 1 : 0);
+    for (const end of [way.start, way.end]) {
+      wayData.push(...endRecord(end, origin));
+      if (end.junction?.y !== undefined) height(end.junction.y);
+      else if (end.junction) follows = true;
+    }
+    wayData.push(0, 0, 0, 0, 0, 0, 0, 0);
+    return index;
+  };
+
+  content.segments.forEach(({ way, segment }, local) => {
+    const index = wayIndex(way);
+    const b = segment.bezier;
+    segmentData.push(b[0] - ox, b[1] - oz, b[2] - ox, b[3] - oz, b[4] - ox, b[5] - oz, b[6] - ox, b[7] - oz);
+    segmentData.push(segment.s0, segment.length, index, segment.mask);
+    segmentData.push(...segment.height, segment.taper ? 1 : 0);
+    segmentData.push(...segment.weight, 0);
+    segmentData.push(...segment.cant, 0);
+    const pad = widthOf(way) / 2 + 20;
+    for (let i = 0; i < 8; i += 2) grow(b[i] ?? 0, b[i + 1] ?? 0, pad);
+    segment.weight.forEach((w, i) => {
+      if (w > 0) height(segment.height[i] ?? 0);
+      if (w < 1) follows = true;
+    });
+    if (close) spans(way, segment, local, tables, repeatTotals, spanData);
+  });
+
+  const junctionData: number[] = [];
+  const goreData: number[] = [];
+  content.junctions.forEach((junction, local) => {
+    junctionData.push(...junctionRecord(junction, origin));
+    grow(junction.at[0], junction.at[1], junction.reach + 20);
+    if (junction.y !== undefined) height(junction.y);
+    else follows = true;
+    if (!close || !junction.gore) return;
+    goreData.push(local, junction.gore.pairs.length, 0, 0);
+    for (const [[ax, az], [bx, bz]] of junction.gore.pairs) goreData.push(ax - ox, az - oz, bx - ox, bz - oz);
+  });
+
+  const repeats = repeatTotals.length;
+  const header = new Uint32Array(headerSize(repeats) * 4);
+  header[HEADER.magic] = MAGIC;
+  header[HEADER.version] = FORMAT;
+  header[HEADER.segments] = content.segments.length;
+  header[HEADER.ways] = ways.size;
+  header[HEADER.sections] = sectionData.length / 4;
+  header[HEADER.junctions] = content.junctions.length;
+  header[HEADER.gores] = goreData.length / 4 / GORE.size;
+  header[HEADER.spans] = spanData.length / 4 / SPAN.size;
+  header[HEADER.repeats] = repeats;
+  repeatTotals.forEach((total, i) => {
+    header[HEADER.words + i] = total;
+    const entry = tables.tables.repeats[i];
+    if (entry) entry.most = Math.max(entry.most, total);
+  });
+  const body = new Float32Array([...segmentData, ...wayData, ...sectionData, ...junctionData, ...goreData, ...spanData]);
+  const bytes = new Uint8Array(header.byteLength + body.byteLength);
+  bytes.set(new Uint8Array(header.buffer), 0);
+  bytes.set(new Uint8Array(body.buffer), header.byteLength);
+  return {
+    bytes,
+    box,
+    heights,
+    follows,
+    counts: {
+      segments: content.segments.length,
+      ways: ways.size,
+      sections: sectionData.length / 4,
+      junctions: content.junctions.length,
+      gores: header[HEADER.gores] ?? 0,
+      spans: header[HEADER.spans] ?? 0,
+    },
+  };
+}
+
+function endRecord(end: End, [ox, oz]: [number, number]): number[] {
+  const { junction } = end;
+  if (!junction) return [0, 0, 0, PLANE.none, 0, end.planar, end.blend, end.marks];
+  const mode = junction.y === undefined ? PLANE.terrain : PLANE.level;
+  return [junction.at[0] - ox, junction.at[1] - oz, junction.reach, mode, junction.y ?? 0, end.planar, end.blend, end.marks];
+}
+
+function junctionRecord(junction: LaidJunction, [ox, oz]: [number, number]): number[] {
+  const { plate } = junction;
+  if (plate.length > MAX_ARMS) throw new Error(`junction ${junction.id}: a plate joins at most ${MAX_ARMS} ways, not ${plate.length}`);
+  const record = [junction.at[0] - ox, junction.at[1] - oz, plate.length, plate.length > 0 ? 1 : 0];
+  const mode = junction.y === undefined ? PLANE.terrain : PLANE.level;
+  record.push(junction.reach, junction.y ?? 0, mode, junction.width);
+  record.push(0, 0, 0, pixelsFor(junction.width, junction.kind === "turnout"));
+  for (let i = 0; i < MAX_ARMS; i++) {
+    const arm = plate[i];
+    if (!arm) record.push(0, 0, 0, 0, 0, 0, 0, 0);
+    else record.push(arm.at[0] - ox, arm.at[1] - oz, arm.away[0], arm.away[1], arm.right, arm.left, 0, 0);
+  }
+  if (record.length !== JUNCTION.size * 4) throw new Error("tile: a junction record has the wrong size");
+  return record;
+}
+
+function encodeSection(way: LaidWay, close: boolean, tables: TableBuilder): number[] {
+  const { strips, section } = way;
+  if (strips.length === 0 || strips.length > MAX_STRIPS) throw new Error(`way ${way.id}: a section has 1 to ${MAX_STRIPS} strips, not ${strips.length}`);
+  const extrusions = close ? (section.extrusions ?? []) : [];
+  const parts = sectionParts(strips.length, extrusions.length);
+  const data = new Array<number>(parts.size * 4).fill(0);
+  data.splice(0, 4, strips.length, way.reference, extrusions.length, 0);
+  strips.forEach((strip, i) => {
+    data.splice((1 + i * 2) * 4, 8, strip.width, strip.a0, strip.a1, strip.b0, strip.b1, STRIP_KINDS[strip.kind], strip.direction, 0);
+  });
+  const marks = section.markings ?? [];
+  if (marks.length > 0 && marks.length !== strips.length + 1)
+    throw new Error(`way ${way.id}: a section of ${strips.length} strips has ${strips.length + 1} markings, not ${marks.length}`);
+  for (let i = 0; i <= strips.length; i++) data[parts.markings * 4 + i] = tables.style(marks[i]);
+  extrusions.forEach((extrusion, i) => {
+    if (extrusion.outline.length < 2 || extrusion.outline.length > MAX_FACES + 1) throw new Error(`way ${way.id}: an extrusion has 1 to ${MAX_FACES} faces`);
+    const size = Math.max(...extrusion.outline.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
+    data.splice(
+      (parts.extrusions + i * 2) * 4,
+      8,
+      extrusion.at,
+      extrusion.offset ?? 0,
+      tables.outline(extrusion),
+      extrusion.outline.length,
+      extrusion.color,
+      extrusion.roughness ?? 0.6,
+      extrusion.metalness ?? 0,
+      size,
+    );
+  });
+  return data;
+}
+
+/** The repeats of `way`'s section along `segment`, at stations phase + k spacing in [s0, s0 + length). */
+function spans(way: LaidWay, segment: Segment, local: number, tables: TableBuilder, totals: number[], into: number[]): void {
+  for (const repeat of way.section.repeats ?? []) {
+    const phase = repeat.phase ?? 0;
+    const first = phase + Math.ceil((segment.s0 - phase) / repeat.spacing) * repeat.spacing;
+    const end = segment.s0 + segment.length;
+    if (first >= end) continue;
+    const count = Math.floor((end - first - 1e-6) / repeat.spacing) + 1;
+    const id = tables.repeat(repeat);
+    const slot = totals[id] ?? 0;
+    totals[id] = slot + count;
+    into.push(
+      local,
+      id,
+      first,
+      count,
+      repeat.spacing,
+      repeat.at,
+      repeat.offset ?? 0,
+      slot,
+      repeat.turn ?? 0,
+      repeat.upright === false ? 0 : 1,
+      repeat.color ?? 0xffffff,
+      0,
+    );
+  }
+}
+
+/** A segment's middle, which places it in the tile it lies in. */
+export const midpoint = (segment: Segment): [number, number] => bezierPoint(segment.bezier, 0.5);

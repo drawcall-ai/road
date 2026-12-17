@@ -1,0 +1,184 @@
+import { markings } from "./markings.js";
+import type { Extrusion, Marking, Point, Repeat, Section, Station, Strip } from "./types.js";
+
+// Sections of German roads and railways, built from strips, markings, extrusions and repeats. Each returns a fresh
+// Section the app may change before handing it to a way.
+
+export interface StreetOptions {
+  /** Lanes in each direction; 1 by default. */
+  lanes?: number;
+  /** Sidewalk width on each side, 0 for none; 2.5 by default. */
+  sidewalk?: number;
+  /** Cycle lane width on each side, 0 for none; 0 by default. */
+  cycle?: number;
+  /** Spacing of lamp posts on alternate sidewalks, named `lamp`, 0 for none; 30 by default. */
+  lamps?: number;
+}
+
+/**
+ * A town street: lanes in both directions split by a dashed line, optional cycle lanes, and raised sidewalks behind
+ * kerbs carrying lamp posts. Lamp posts face the street with their -x.
+ */
+export function street({ lanes = 1, sidewalk = 2.5, cycle = 0, lamps = 30 }: StreetOptions = {}): Section {
+  const strips: Strip[] = [];
+  const marks: (Marking | null)[] = [null];
+  const add = (strip: Strip, right: Marking | null) => {
+    strips.push(strip);
+    marks.push(right);
+  };
+  if (sidewalk > 0) add({ kind: "sidewalk", width: sidewalk }, null);
+  if (cycle > 0) add({ kind: "cycle", width: cycle }, markings.edge);
+  for (let i = 0; i < lanes; i++)
+    add({ kind: "lane", width: 3.25, direction: -1 }, i === lanes - 1 ? (lanes > 1 ? markings.double : markings.lane) : markings.lane);
+  for (let i = 0; i < lanes; i++) add({ kind: "lane", width: 3.25, direction: 1 }, i === lanes - 1 ? null : markings.lane);
+  if (cycle > 0) {
+    marks[marks.length - 1] = markings.edge;
+    add({ kind: "cycle", width: cycle }, null);
+  }
+  if (sidewalk > 0) add({ kind: "sidewalk", width: sidewalk }, null);
+  const extrusions: Extrusion[] = [];
+  const repeats: Repeat[] = [];
+  if (sidewalk > 0) {
+    extrusions.push(kerb(1, 1), kerb(strips.length - 1, -1));
+    if (lamps > 0) {
+      repeats.push({ name: "lamp", spacing: lamps, at: 1, offset: -0.5, extent: 6, turn: Math.PI });
+      repeats.push({ name: "lamp", spacing: lamps, phase: lamps / 2, at: strips.length - 1, offset: 0.5, extent: 6 });
+    }
+  }
+  return { strips, markings: marks, extrusions, repeats, speed: 50, maxCant: 0.025 };
+}
+
+export interface MotorwayOptions {
+  /** Lanes in each direction; 3 by default. */
+  lanes?: number;
+  /**
+   * An extra lane outside the right carriageway's lanes, an exit's or an entry's, present from `from` or up to `to`;
+   * the hard shoulder gives way to it, so give one of the two.
+   */
+  extra?: { from: Station; to?: never } | { to: Station; from?: never };
+  /** Where the right hard shoulder starts, as beside a gore; from the start by default. */
+  shoulder?: Station;
+}
+
+/**
+ * A dual carriageway (RQ 31): 3.75 m lanes, hard shoulders, and a grass median with a crash barrier, delineator posts
+ * named `post` every 50 m along both edges. The way's direction is the right carriageway's.
+ */
+export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): Section {
+  const strips: Strip[] = [];
+  const marks: (Marking | null)[] = [null];
+  const add = (strip: Strip, right: Marking | null) => {
+    strips.push(strip);
+    marks.push(right);
+  };
+  add({ kind: "shoulder", width: 2.5 }, markings.motorwayEdge);
+  for (let i = 0; i < lanes; i++) add({ kind: "lane", width: 3.75, direction: -1 }, i === lanes - 1 ? markings.edge : markings.motorwayLane);
+  add({ kind: "shoulder", width: 0.75 }, null);
+  add({ kind: "median", width: 2.5 }, null);
+  add({ kind: "shoulder", width: 0.75 }, markings.edge);
+  for (let i = 0; i < lanes; i++)
+    add({ kind: "lane", width: 3.75, direction: 1 }, i === lanes - 1 ? (extra ? markings.exit : markings.motorwayEdge) : markings.motorwayLane);
+  if (extra) add({ kind: "lane", width: 3.75, direction: 1, ...extra }, markings.motorwayEdge);
+  const right: Strip = { kind: "shoulder", width: 2.5 };
+  if (extra?.from !== undefined) Object.assign(right, { to: extra.from });
+  if (extra?.to !== undefined) Object.assign(right, { from: extra.to });
+  if (shoulder !== undefined) {
+    if (extra) throw new Error("motorway: give the right hard shoulder its own start or an extra lane, not both");
+    Object.assign(right, { from: shoulder });
+  }
+  add(right, null);
+  const median = lanes + 2;
+  return {
+    strips,
+    markings: marks,
+    reference: median + 0.5,
+    extrusions: [barrier(median + 0.5)],
+    repeats: [
+      { name: "post", spacing: 50, at: 0, offset: -0.5, extent: 1, turn: Math.PI },
+      { name: "post", spacing: 50, at: strips.length, offset: 0.5, extent: 1 },
+    ],
+    speed: 120,
+    maxCant: 0.06,
+  };
+}
+
+export interface RampOptions {
+  /** The side of the through way the ramp lies on; `right` by default. */
+  side?: "left" | "right";
+}
+
+/**
+ * A one-lane motorway ramp for a `ramp` junction: its curve runs along the lane's edge facing the through way, so that
+ * the junction can lay it beside the lane it continues.
+ */
+export function ramp({ side = "right" }: RampOptions = {}): Section {
+  const lane: Strip = { kind: "lane", width: 3.75, direction: 1 };
+  const shoulder: Strip = { kind: "shoulder", width: 1.5 };
+  const strips = side === "right" ? [lane, shoulder] : [shoulder, lane];
+  const marks = side === "right" ? [markings.motorwayEdge, markings.motorwayEdge, null] : [null, markings.motorwayEdge, markings.motorwayEdge];
+  return { strips, markings: marks, reference: side === "right" ? 0 : 2, speed: 60, maxCant: 0.06 };
+}
+
+export interface TrackOptions {
+  /** Parallel tracks, 4 m apart; 1 by default. */
+  tracks?: number;
+  /** Catenary masts named `mast` every 60 m beside the outer tracks; true by default. */
+  electrified?: boolean;
+}
+
+/**
+ * Standard-gauge track on ballast: two rails per track, sleepers named `sleeper` every 0.6 m, which follow the
+ * track's cant, and optionally catenary masts. The curve runs along the middle track, or between the middle two.
+ */
+export function track({ tracks = 1, electrified = true }: TrackOptions = {}): Section {
+  const strips: Strip[] = Array.from({ length: tracks }, () => ({ kind: "track", width: 4 }));
+  const extrusions: Extrusion[] = [];
+  const repeats: Repeat[] = [];
+  for (let i = 0; i < tracks; i++) {
+    const centre = i + 0.5;
+    extrusions.push(rail(centre, -0.75), rail(centre, 0.75));
+    repeats.push({ name: "sleeper", spacing: 0.6, at: centre, extent: 1.4, upright: false });
+  }
+  if (electrified) {
+    repeats.push({ name: "mast", spacing: 60, at: 0.5, offset: -2.6, extent: 8, turn: Math.PI });
+    if (tracks > 1) repeats.push({ name: "mast", spacing: 60, at: tracks - 0.5, offset: 2.6, extent: 8 });
+  }
+  return { strips, extrusions, repeats, speed: 160, maxCant: 0.1 };
+}
+
+/** A kerb along boundary `at`, facing the lane on its `side` side: -1 when the lane lies to its left. */
+function kerb(at: number, side: -1 | 1): Extrusion {
+  const outline: Point[] = [
+    [0, 0],
+    [0, 0.14],
+    [0.18, 0.14],
+  ];
+  return { outline: side < 0 ? outline : mirror(outline), at, color: 0x9a978f, roughness: 0.85 };
+}
+
+/** A steel rail sitting on the sleepers, `offset` metres right of boundary `at`. */
+function rail(at: number, offset: number): Extrusion {
+  const outline: Point[] = [
+    [-0.04, 0.08],
+    [-0.04, 0.25],
+    [0.04, 0.25],
+    [0.04, 0.08],
+  ];
+  return { outline, at, offset, color: 0x8d8a86, roughness: 0.35, metalness: 1 };
+}
+
+/** A double-sided steel crash barrier on its post line along boundary `at`. */
+function barrier(at: number): Extrusion {
+  const outline: Point[] = [
+    [-0.18, 0],
+    [-0.18, 0.75],
+    [-0.08, 0.8],
+    [0.08, 0.8],
+    [0.18, 0.75],
+    [0.18, 0],
+  ];
+  return { outline, at, color: 0xa9adb0, roughness: 0.45, metalness: 0.9 };
+}
+
+/** `outline` mirrored across, its points reversed so that its faces still face out. */
+const mirror = (outline: readonly Point[]): Point[] => outline.map(([x, y]): Point => [-x, y]).reverse();

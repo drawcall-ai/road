@@ -1,0 +1,27 @@
+import { expect, it } from "vitest";
+import { bake, tileName, type IndexFile } from "../src/bake/index.js";
+import { HEADER, MAGIC } from "../src/layout.js";
+import { town } from "./fixtures/town.js";
+
+const indexOf = (outputs: Record<string, Uint8Array>): IndexFile => JSON.parse(new TextDecoder().decode(outputs["index.json"]));
+
+it("writes an index and one file per tile with content, every tile reachable from the root", () => {
+  const outputs = bake(town());
+  const index = indexOf(outputs);
+  const names = new Set(index.tiles.map(([level, x, z]) => tileName(level, x, z)));
+  expect(names.has(tileName(0, 0, 0))).toBe(true);
+  for (const [level, x, z, , , , , , , , , bytes] of index.tiles) {
+    if (level > 0) expect(names.has(tileName(level - 1, x >> 1, z >> 1))).toBe(true);
+    const file = outputs[tileName(level, x, z)];
+    expect(file?.byteLength ?? 0).toBe(bytes);
+    if (file) expect(new Uint32Array(file.buffer, file.byteOffset, HEADER.words)[HEADER.magic]).toBe(MAGIC);
+  }
+  expect(Object.keys(outputs)).toHaveLength(index.tiles.filter((tile) => tile[11] > 0).length + 1);
+  expect(index.repeats.map(({ name }) => name).sort()).toEqual(["lamp", "mast", "post", "sleeper"]);
+});
+
+it("bakes the same bytes from the same network", () => {
+  const [a, b] = [bake(town()), bake(town())];
+  expect(Object.keys(a).sort()).toEqual(Object.keys(b).sort());
+  for (const name of Object.keys(a)) expect(a[name]).toEqual(b[name]);
+});

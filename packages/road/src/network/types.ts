@@ -1,0 +1,161 @@
+// What an app authors or generates: junctions with positions, and ways between them that follow via points and carry a
+// section. Plain objects, so that a network can be written by hand, generated, or stored as JSON. Coordinates are local
+// metres: x east, z south, y up, as in three.js.
+
+/** A point in plan: `[x, z]` in metres. */
+export type Point = readonly [x: number, z: number];
+
+/** A road and rail network: what `CachedRoadLoader` bakes. */
+export interface RoadNetwork {
+  junctions: readonly Junction[];
+  ways: readonly Way[];
+}
+
+/**
+ * Where ways meet. Every way starts and ends at one. A junction with one way is a dead end; with two, a joint, drawn
+ * like an intersection.
+ *
+ * - `intersection`: the ways are cut back and a plate of asphalt with rounded corners joins them.
+ * - `roundabout`: a ring of `radius` joins the ways, which are cut back to it.
+ * - `ramp`: exactly three ways: two through ways and a branch that leaves or joins one of them tangentially, continuing
+ *   the outermost strip of the through way it continues, with a hatched gore between it and the other through way.
+ * - `turnout`: like `ramp` for tracks: the branch starts at the centre of the outermost strip, with no gore.
+ *
+ * Every junction lies on a plane: the terrain's around it, or level at `y`. Ways near it blend into that plane.
+ */
+export interface Junction {
+  id: string;
+  at: Point;
+  /** Height of its plane, which is then level; it follows the terrain without. */
+  y?: number;
+  /** `intersection` by default. */
+  kind?: "intersection" | "roundabout" | "ramp" | "turnout";
+  /** A roundabout's outer radius, 14 m by default; the curve radius a ramp's or turnout's branch leaves with, 250 m or 190 m by default. */
+  radius?: number;
+  /**
+   * Markings where the ways enter an intersection or roundabout: `signals` gives every lane a stop line and an arrow,
+   * `priority` gives yield teeth to every way narrower than the widest, `none` gives nothing. A roundabout's entries
+   * always yield. By default `priority` where the ways differ in width, else `none`.
+   */
+  control?: "signals" | "priority" | "none";
+  /** Zebra crossings across every way entering an intersection or roundabout. */
+  crossings?: boolean;
+}
+
+/**
+ * A road or track between two junctions: from `from` through the via points to `to`. Its station runs from 0 at
+ * `from`'s position along the curve.
+ */
+export interface Way {
+  /** Names the way for `align`. */
+  id?: string;
+  from: string;
+  to: string;
+  via?: readonly Via[];
+  section: Section;
+}
+
+/**
+ * A point the way's tangents run through. With a `radius`, the way turns there on an arc, entered and left through
+ * clothoids of length `spiral`; without one, it bends sharply.
+ */
+export interface Via {
+  at: Point;
+  /** Absolute height of the way at the middle of its turn here; the way follows the terrain where neither it nor its neighbours have one. */
+  y?: number;
+  radius?: number;
+  spiral?: number;
+}
+
+/**
+ * What lies across a way: strips side by side from left to right (looking along the way), the markings on their
+ * boundaries, and what is swept along or repeated along it.
+ */
+export interface Section {
+  strips: readonly Strip[];
+  /**
+   * Where the way's curve runs across the strips, as a boundary index: 0 is the left edge of the first strip, a
+   * fraction lies within a strip (0.5 is the middle of the first). The middle boundary by default.
+   */
+  reference?: number;
+  /** The marking on each boundary, `strips.length + 1` of them, left to right; null for none. */
+  markings?: readonly (Marking | null)[];
+  extrusions?: readonly Extrusion[];
+  repeats?: readonly Repeat[];
+  /** Design speed in km/h, which cants curves; 50 by default. */
+  speed?: number;
+  /** The steepest cant, as a cross slope (m per m); 0 by default, which keeps the way level across. */
+  maxCant?: number;
+}
+
+/** A station along a way, or `[start, end]` of a taper; negative stations count back from the way's end. */
+export type Station = number | readonly [number, number];
+
+/** What a strip is: it sets its surface, how high it is raised, and which strips get end markings. */
+export type StripKind = "lane" | "shoulder" | "cycle" | "sidewalk" | "median" | "verge" | "island" | "track";
+
+/** A band of one kind along a way. */
+export interface Strip {
+  kind: StripKind;
+  width: number;
+  /** A lane's travel direction: 1 along the way's stations, -1 against them; 1 by default. */
+  direction?: 1 | -1;
+  /** Where the strip starts: a station for an abrupt start, `[start, full]` for a taper. From the way's start by default. */
+  from?: Station;
+  /** Where the strip ends: a station for an abrupt end, `[narrowing, end]` for a taper. At the way's end by default. */
+  to?: Station;
+}
+
+/**
+ * A marking along a strip boundary: one or two painted lines, each centred `offset` metres to the right of the
+ * boundary, solid or dashed. Dashes are laid along the station, so they continue across segments and tiles.
+ */
+export interface Marking {
+  lines: readonly MarkingLine[];
+}
+
+export interface MarkingLine {
+  width: number;
+  offset?: number;
+  /** Painted and gap length in metres; solid without. */
+  dash?: readonly [painted: number, gap: number];
+}
+
+/**
+ * A 2D outline swept along a way: a rail head, a barrier beam, a kerb. Points are `[across, up]` in metres from where
+ * it sits on the way's surface, below any raise of sidewalks and islands, across to the right. Consecutive points form
+ * the faces, at most six of them, each facing to the left of the direction it runs in.
+ */
+export interface Extrusion {
+  outline: readonly Point[];
+  /** The boundary it sits on, fractional within a strip, as `Section.reference`. */
+  at: number;
+  /** Moves it across, to the right, in metres. */
+  offset?: number;
+  /** sRGB hex. */
+  color: number;
+  roughness?: number;
+  metalness?: number;
+}
+
+/**
+ * Objects every `spacing` metres along a way, at stations `phase + k * spacing` counted from the way's start, so they
+ * keep their places whatever draws the way. `Roads.repeats` carries their instances for the app to draw.
+ */
+export interface Repeat {
+  /** Names the instances in `Roads.repeats`; repeats of the same name share them. */
+  name: string;
+  spacing: number;
+  phase?: number;
+  /** The boundary they stand on, fractional within a strip, as `Section.reference`. */
+  at: number;
+  offset?: number;
+  /** Radius around an instance's origin that its object fits in, which bounds the instance clusters. */
+  extent: number;
+  /** Turn about the up axis in radians: 0 faces the instance's -z along the way, its +x to the way's right. */
+  turn?: number;
+  /** Stand on world up (posts, masts) rather than follow the surface's grade and cant (sleepers). True by default. */
+  upright?: boolean;
+  /** sRGB hex for `instanceColor`; white by default. */
+  color?: number;
+}

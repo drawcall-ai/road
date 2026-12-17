@@ -1,0 +1,62 @@
+{
+  "name": "@drawcall/road",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Streamed roads and railways for three.js WebGPURenderer: baked once, drawn by the GPU from curves and sections, with markings, junctions, flanks and repeated objects. WebGPU only.",
+  "keywords": [
+    "three",
+    "threejs",
+    "webgpu",
+    "road",
+    "railway",
+    "streaming",
+    "procedural"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@drawcall/cache": "^0.15.0",
+    "three": ">=0.187.0 <0.188.0"
+  },
+  "devDependencies": {
+    "@drawcall/cache": "^0.15.2",
+    "@drawcall/webgpu": "^0.3.0",
+    "@types/node": "^24.13.6",
+    "@types/three": "^0.187.0",
+    "@webgpu/types": "^0.1.74",
+    "three": "^0.187.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drawcall-ai/road.git",
+    "directory": "packages/road"
+  },
+  "homepage": "https://github.com/drawcall-ai/road#readme",
+  "bugs": {
+    "url": "https://github.com/drawcall-ai/road/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
