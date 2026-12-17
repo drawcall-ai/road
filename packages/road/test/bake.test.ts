@@ -18,7 +18,7 @@ it("writes an index and one file per tile with content, every tile reachable fro
     expect(file?.byteLength ?? 0).toBe(bytes);
   }
   expect(Object.keys(outputs)).toHaveLength(index.tiles.filter((tile) => tile[TILE_ROW.bytes] > 0).length + 1);
-  expect(index.repeats.map(({ name }) => name).sort()).toEqual(["lamp", "mast", "post", "sleeper", "tree"]);
+  expect(index.repeats.map(({ name }) => name).sort()).toEqual(["guard post", "lamp", "mast", "post", "sleeper", "tree"]);
 });
 
 it("bakes the same bytes from the same network", () => {

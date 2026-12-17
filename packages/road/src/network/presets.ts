@@ -57,13 +57,17 @@ export interface MotorwayOptions {
    * the hard shoulder gives way to it, so give one of the two.
    */
   extra?: { from: Station; to?: never } | { to: Station; from?: never };
-  /** Where the right hard shoulder starts and ends, as beside a gore; along the whole way by default. */
+  /**
+   * Where the right hard shoulder starts and ends, as beside a gore; along the whole way by default. A way with a
+   * gore has no guard rail on its right edge, which would run through the gore.
+   */
   shoulder?: { from?: Station; to?: Station };
 }
 
 /**
- * A dual carriageway: 3.75 m lanes, hard shoulders, and a grass median with a crash barrier, delineator posts
- * named `post` every 50 m on both edges. The way's direction is the right carriageway's.
+ * A dual carriageway: 3.75 m lanes, hard shoulders, a grass median with a concrete safety wall, steel guard rails on
+ * both edges on posts named `guard post` every 2 m, and delineator posts named `post` every 50 m. The way's direction
+ * is the right carriageway's.
  */
 export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): Section {
   const strips: Strip[] = [];
@@ -93,10 +97,12 @@ export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): 
     strips,
     markings: marks,
     reference: median + 0.5,
-    extrusions: [barrier(median + 0.5)],
+    extrusions: [wall(median + 0.5), guardRail(0, -1), ...(shoulder ? [] : [guardRail(strips.length, 1)])],
     repeats: [
       { name: "post", spacing: 50, boundary: 0, extent: 1, turn: Math.PI },
       { name: "post", spacing: 50, boundary: strips.length, extent: 1 },
+      guardPosts(0, -1),
+      ...(shoulder ? [] : [guardPosts(strips.length, 1)]),
     ],
     speed: 120,
     maxCant: 0.06,
@@ -111,14 +117,23 @@ export interface RampOptions {
 /**
  * A one-lane motorway ramp for a `ramp` junction: its curve runs along the lane's edge facing the through way, so that
  * the junction can lay it beside the lane it continues. Its shoulder widens over its first 60 m and narrows over its
- * last, where it meets lanes without one.
+ * last, where it meets lanes without one; a guard rail runs along its outer edge, away from the gore.
  */
 export function ramp({ side = "right" }: RampOptions = {}): Section {
   const lane: Strip = { kind: "lane", width: 3.75, direction: 1 };
   const shoulder: Strip = { kind: "shoulder", width: 1.5, from: [0, 60], to: [-61, -1] };
   const strips = side === "right" ? [lane, shoulder] : [shoulder, lane];
   const marks = side === "right" ? [markings.motorwayEdge, markings.motorwayEdge, null] : [null, markings.motorwayEdge, markings.motorwayEdge];
-  return { strips, markings: marks, reference: side === "right" ? 0 : 2, speed: 60, maxCant: 0.06 };
+  const [edge, facing] = side === "right" ? ([2, 1] as const) : ([0, -1] as const);
+  return {
+    strips,
+    markings: marks,
+    reference: side === "right" ? 0 : 2,
+    extrusions: [guardRail(edge, facing)],
+    repeats: [guardPosts(edge, facing)],
+    speed: 60,
+    maxCant: 0.06,
+  };
 }
 
 /**
@@ -182,18 +197,46 @@ function rail(boundary: number, offset: number): Extrusion {
   return { outline, boundary, offset, color: 0x8d8a86, roughness: 0.35, metalness: 1 };
 }
 
-/** A double-sided steel crash barrier on its post line along `boundary`. */
-function barrier(boundary: number): Extrusion {
+/** A concrete safety wall along `boundary`, 0.8 m high, wide at its foot. */
+function wall(boundary: number): Extrusion {
   const outline: OutlinePoint[] = [
-    [-0.18, 0],
-    [-0.18, 0.75],
-    [-0.08, 0.8],
-    [0.08, 0.8],
-    [0.18, 0.75],
-    [0.18, 0],
+    [-0.29, 0],
+    [-0.12, 0.27],
+    [-0.09, 0.81],
+    [0.09, 0.81],
+    [0.12, 0.27],
+    [0.29, 0],
   ];
-  return { outline, boundary, color: 0xa9adb0, roughness: 0.45, metalness: 0.9 };
+  return { outline, boundary, color: 0xbdb9ae, roughness: 0.9 };
 }
+
+/**
+ * A steel guard rail's W-beam, 0.45 to 0.76 m above the road, along the edge `boundary` of a way: the left edge for
+ * `side` -1, the right for 1. It stands just inside the edge, facing the traffic, its posts behind it.
+ */
+function guardRail(boundary: number, side: -1 | 1): Extrusion {
+  // Top to bottom, so that its faces face across to the right, towards the traffic beside a left edge.
+  const outline: OutlinePoint[] = [
+    [0.02, 0.76],
+    [0.1, 0.71],
+    [0.1, 0.65],
+    [0.05, 0.605],
+    [0.1, 0.56],
+    [0.1, 0.5],
+    [0.02, 0.45],
+  ];
+  return { outline: side < 0 ? outline : mirror(outline), boundary, offset: -side * 0.1, color: 0xb4b8bb, roughness: 0.45, metalness: 0.25 };
+}
+
+/** The posts of `guardRail(boundary, side)`, every 2 m behind its beam. */
+const guardPosts = (boundary: number, side: -1 | 1): Repeat => ({
+  name: "guard post",
+  spacing: 2,
+  boundary,
+  offset: -side * 0.05,
+  extent: 1,
+  turn: side < 0 ? Math.PI : 0,
+});
 
 /** `outline` mirrored across, its points reversed so that its faces still face out. */
 const mirror = (outline: readonly OutlinePoint[]): OutlinePoint[] => outline.map(([across, up]): OutlinePoint => [-across, up]).reverse();

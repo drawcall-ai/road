@@ -68,6 +68,7 @@ const props: Record<string, () => { object: Object3D; minPixels: number }> = {
     ),
     minPixels: 2,
   }),
+  "guard post": () => ({ object: prop([box(0.1, 0.72, 0.05, [0, 0.36, 0])], 0x9a9ea2, 0.25), minPixels: 2 }),
   bollard: () => ({ object: prop([pole(0.07, 0.9)], 0x3d4247, 0.3), minPixels: 2 }),
 };
 
