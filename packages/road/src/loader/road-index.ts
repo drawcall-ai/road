@@ -7,8 +7,9 @@ export const FETCHES = 4;
 export class RoadIndex {
   private readonly started = new Map<string, Promise<Uint8Array>>();
 
-  /** `prefetch` names tiles to start fetching now, for the loads that will take them. */
+  /** @internal `prefetch` names tiles to start fetching now, for the loads that will take them. */
   constructor(
+    /** @internal */
     readonly file: IndexFile,
     private readonly fetchTile: (name: string) => Promise<Uint8Array>,
     prefetch: readonly string[] = [],
@@ -21,7 +22,7 @@ export class RoadIndex {
     }
   }
 
-  /** The bytes of tile `name`, from a fetch already under way if there is one. */
+  /** @internal The bytes of tile `name`, from a fetch already under way if there is one. */
   load(name: string): Promise<Uint8Array> {
     const started = this.started.get(name);
     if (started) {

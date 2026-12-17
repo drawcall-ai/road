@@ -4,7 +4,7 @@ import { boundaries, RAISE, RING_LIFT, smoothstep, stripWidth, UNDER, type LaidS
 import { drawnRange, lagrange, type Segment } from "./segments.js";
 import { END_FLAGS, bedOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import type { StripKind } from "../network/types.js";
-import { CLEARANCE, type Terrain } from "../terrain.js";
+import { CLEARANCE, flatTerrain, type Terrain } from "../terrain.js";
 
 // The CPU specification of a way's surface: where a station and an offset lie, from its segments as the GPU gets them.
 // gpu/alignment.ts and gpu/junction.ts write the same in TSL, their functions named alike, and a test compares them.
@@ -68,6 +68,7 @@ export interface RoadFrame {
 
 /** A way's alignment, at the finest level of detail: plan curve, elevation and cant, and its section. */
 export class Alignment {
+  /** @internal */
   constructor(
     private readonly way: LaidWay,
     private readonly segments: readonly Segment[],
@@ -84,10 +85,10 @@ export class Alignment {
   }
 
   /**
-   * The surface at `station`, `offset` metres right of the way's curve, on `terrain`: on a raised strip, its raised
-   * surface. Stations outside `drawn` are clamped to it.
+   * The surface at `station`, `offset` metres right of the way's curve, on `terrain` (level at 0 by default, as a
+   * `Roads` draws without one): on a raised strip, its raised surface. Stations outside `drawn` are clamped to it.
    */
-  sample(station: number, offset: number, terrain: Terrain): RoadFrame {
+  sample(station: number, offset: number, terrain: Terrain = flatTerrain): RoadFrame {
     const { way } = this;
     const [first, last] = this.drawn;
     const s = Math.min(Math.max(station, first), last);

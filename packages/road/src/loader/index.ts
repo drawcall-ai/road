@@ -24,7 +24,7 @@ const BAKE = 10;
  * them. A tile the cache lacks fails its load.
  */
 export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
-  /** Whether each load requests every output, as the cache plugin warms loads in Node, so that none is pruned. */
+  /** @internal Whether each load requests every output, as the cache plugin warms loads in Node, so that none is pruned. */
   protected readonly buildsAll: boolean = false;
 
   override load(

@@ -33,12 +33,13 @@ export class RoadRepeat extends Group<RoadRepeatEventMap> {
   /** A cluster for each leaf tile placing instances, sharing one u32 per cluster of live counts. */
   readonly clusters: RepeatCluster[];
 
+  /** @internal */
   constructor(
     name: string,
-    /** Instances per leaf tile at most: each cluster's count. */
+    /** @internal Instances per leaf tile at most: each cluster's count. */
     readonly blockSize: number,
     blocks: number,
-    /** Radius around an instance's origin that its object fits in. */
+    /** @internal Radius around an instance's origin that its object fits in. */
     readonly extent: number,
   ) {
     super();

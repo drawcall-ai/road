@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Box3, Frustum, Matrix4, Vector3 } from "three/webgpu";
 import { bake } from "../../src/bake/index.js";
 import type { IndexFile } from "../../src/format.js";
-import { flatTerrain } from "../../src/index.js";
+import { flatTerrain } from "../../src/terrain.js";
 import { refine } from "../../src/stream/refine.js";
 import { tileTree } from "../../src/stream/tree.js";
 import { town } from "../fixtures/town.js";

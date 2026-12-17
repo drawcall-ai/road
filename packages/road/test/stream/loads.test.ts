@@ -7,7 +7,8 @@ import { Loads } from "../../src/stream/loads.js";
 import { refine } from "../../src/stream/refine.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import type { Resident, Shortage } from "../../src/gpu/tiles.js";
-import { flatTerrain, street } from "../../src/index.js";
+import { flatTerrain } from "../../src/terrain.js";
+import { street } from "../../src/index.js";
 import { town } from "../fixtures/town.js";
 
 const outputs = bake(town());
