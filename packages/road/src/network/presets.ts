@@ -62,7 +62,7 @@ export interface MotorwayOptions {
 
 /**
  * A dual carriageway: 3.75 m lanes, hard shoulders, and a grass median with a crash barrier, delineator posts
- * named `post` every 50 m along both edges. The way's direction is the right carriageway's.
+ * named `post` every 50 m on both edges. The way's direction is the right carriageway's.
  */
 export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): Section {
   const strips: Strip[] = [];
@@ -94,8 +94,8 @@ export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): 
     reference: median + 0.5,
     extrusions: [barrier(median + 0.5)],
     repeats: [
-      { name: "post", spacing: 50, boundary: 0, offset: -0.5, extent: 1, turn: Math.PI },
-      { name: "post", spacing: 50, boundary: strips.length, offset: 0.5, extent: 1 },
+      { name: "post", spacing: 50, boundary: 0, extent: 1, turn: Math.PI },
+      { name: "post", spacing: 50, boundary: strips.length, extent: 1 },
     ],
     speed: 120,
     maxCant: 0.06,
@@ -135,21 +135,23 @@ export interface TrackOptions {
 }
 
 /**
- * Standard-gauge track on ballast: two rails per track, sleepers named `sleeper` every 0.6 m, which follow the
- * track's cant, and optionally catenary masts. The curve runs along the middle track, or between the middle two.
+ * Standard-gauge track on ballast between verges: two rails per track, sleepers named `sleeper` every 0.6 m, which
+ * follow the track's cant, and optionally catenary masts in the verges, 2.6 m from the outer tracks' centres. The
+ * curve runs along the middle track, or between the middle two.
  */
 export function track({ tracks = 1, electrified = true }: TrackOptions = {}): Section {
-  const strips: Strip[] = Array.from({ length: tracks }, () => ({ kind: "track", width: 4 }));
+  const verge: Strip = { kind: "verge", width: 1.2 };
+  const strips: Strip[] = [verge, ...Array.from({ length: tracks }, (): Strip => ({ kind: "track", width: 4 })), { ...verge }];
   const extrusions: Extrusion[] = [];
   const repeats: Repeat[] = [];
   for (let i = 0; i < tracks; i++) {
-    const centre = i + 0.5;
+    const centre = i + 1.5;
     extrusions.push(rail(centre, -TRACK.rail), rail(centre, TRACK.rail));
     repeats.push({ name: "sleeper", spacing: TRACK.sleepers.spacing, boundary: centre, extent: 1.4, upright: false });
   }
   if (electrified) {
-    repeats.push({ name: "mast", spacing: 60, boundary: 0.5, offset: -2.6, extent: 8, turn: Math.PI });
-    if (tracks > 1) repeats.push({ name: "mast", spacing: 60, boundary: tracks - 0.5, offset: 2.6, extent: 8 });
+    repeats.push({ name: "mast", spacing: 60, boundary: 0.5, extent: 8, turn: Math.PI });
+    if (tracks > 1) repeats.push({ name: "mast", spacing: 60, boundary: tracks + 1.5, extent: 8 });
   }
   return { strips, extrusions, repeats, speed: 160, maxCant: 0.1 };
 }

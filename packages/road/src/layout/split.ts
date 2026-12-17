@@ -59,7 +59,10 @@ export function branchPoint(split: Split, curve: PlanCurve, strips: readonly Lai
   // The opposite way travels along `heading` where it ends at the junction, against it where it starts there.
   const hand = opposite.side === "end" ? split.hand : -split.hand;
   const offsets = boundaries(strips, reference, s);
-  const present = strips.map((_, i) => ({ i, width: (offsets[i + 1] ?? 0) - (offsets[i] ?? 0) })).filter(({ width }) => width > 0.01);
+  // Verges lie beside the way: a branch continues what is driven on.
+  const present = strips
+    .map(({ kind }, i) => ({ i, kind, width: (offsets[i + 1] ?? 0) - (offsets[i] ?? 0) }))
+    .filter(({ kind, width }) => kind !== "verge" && width > 0.01);
   const outer = hand > 0 ? present.at(-1) : present[0];
   if (!outer) throw new Error(`junction ${split.junction.id}: the way it branches from has no strips there`);
   const inner = offsets[hand > 0 ? outer.i : outer.i + 1] ?? 0;
@@ -74,7 +77,7 @@ export function branchPoint(split: Split, curve: PlanCurve, strips: readonly Lai
 export function meetSplit(junction: LaidJunction, split: Split, ways: readonly LaidWay[]): void {
   let planar = 30;
   if (split.junction.kind === "ramp") {
-    // `along` travels along `heading` where it starts at the junction; the branch lies on `side` of it there.
+    // `along` travels along `heading` where it starts at the junction; the branch lies on `hand` of it there.
     const flip = (hand: 1 | -1): 1 | -1 => (hand > 0 ? -1 : 1);
     const through: GoreEdge = {
       way: wayAt(ways, split.along.way),

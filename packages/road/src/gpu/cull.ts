@@ -1,6 +1,6 @@
 import { atomicAdd, atomicLoad, atomicStore, dot, float, Fn, If, instanceIndex, Loop, max, min, select, sqrt, storage, uint, vec3 } from "three/tsl";
 import type { ComputeNode, Node } from "three/webgpu";
-import { GORE, JUNCTION, SEGMENT } from "../format.js";
+import { GORE, JUNCTION, SEGMENT, MAX_STRIPS } from "../format.js";
 import { DRAWS, ENTRY, MAX_TILES, MERGED, drawIndex, type Buffers } from "./buffers.js";
 import { extrusionOf, ground, junctionOf, segmentOf, tileOf, wayOf } from "./records.js";
 import { lagrange } from "./alignment.js";
@@ -89,7 +89,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
             }).Else(() => {
               const present = uint(0).toVar();
               const eachStrip = (body: (bit: Node<"uint">) => void) =>
-                Loop({ start: uint(0), end: uint(16), type: "uint", condition: "<" }, ({ i: bit }) => {
+                Loop({ start: uint(0), end: uint(MAX_STRIPS), type: "uint", condition: "<" }, ({ i: bit }) => {
                   If(segment.mask.shiftRight(bit).bitAnd(1).equal(1), () => body(bit));
                 });
               eachStrip(() => void present.addAssign(1));

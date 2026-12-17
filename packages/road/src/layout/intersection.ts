@@ -40,8 +40,10 @@ export function meetIntersection(junction: LaidJunction, authored: Junction, arm
   // Narrower ways yield where ways cross, not where one way bends into another.
   const control = authored.control ?? (legs.length > 2 && legs.some((leg) => leg.width < widest - 0.5) ? "priority" : "none");
   const crossings = authored.crossings ? END_FLAGS.zebra : 0;
-  for (const { arm, way, width, trim: cut } of legs) {
-    const trim = Math.min(cut, 0.45 * way.curve.length);
+  for (const { arm, way, width, trim } of legs) {
+    // Junctions closer together than their plates reach would overlap, on planes of their own.
+    if (trim > 0.45 * way.curve.length)
+      throw new Error(`junction ${junction.id}: way ${way.id} is too short for the ${trim.toFixed(1)} m its plate takes; move its junctions apart`);
     let flags = END_FLAGS.drop | crossings;
     if (control === "signals") flags |= END_FLAGS.stop | END_FLAGS.arrows;
     if (control === "priority" && width < widest - 0.5) flags |= END_FLAGS.yield;

@@ -24,7 +24,7 @@ it("lays ramp branches beside the lane they continue and turnout branches on the
   const main = ways.get("main");
   if (!siding || !main) throw new Error("missing tracks");
   const tracks = main.boundaries(main.drawn[1]);
-  const centre = ((tracks[1] ?? 0) + (tracks[2] ?? 0)) / 2;
+  const centre = ((tracks[2] ?? 0) + (tracks[3] ?? 0)) / 2;
   const leaves = siding.sample(0, 0, terrain).position;
   expect(leaves.distanceTo(main.sample(main.drawn[1], centre, terrain).position)).toBeLessThan(0.05);
 });
@@ -113,7 +113,7 @@ it("lays a turnout's branch just under the track it shares at first, and level w
   // Where the branch starts, on the middle of the onward track it leaves.
   const shared = branch.sample(0, 0, terrain).position;
   const tracks = onward.boundaries(0);
-  const centre = ((tracks[1] ?? 0) + (tracks[2] ?? 0)) / 2;
+  const centre = ((tracks[2] ?? 0) + (tracks[3] ?? 0)) / 2;
   const through = onward.sample(0, centre, terrain).position;
   expect(Math.hypot(through.x - shared.x, through.z - shared.z)).toBeLessThan(0.05);
   expect(through.y - shared.y).toBeCloseTo(0.02, 3);
@@ -248,4 +248,25 @@ it("starts and ends a connector that branches at ramps on both its ends on the l
   const gore = layNetwork(network).junctions.find(({ id }) => id === "exit")?.gore;
   const [first] = gore?.pairs ?? [];
   expect(first ? Math.hypot(first[0][0] - first[1][0], first[0][1] - first[1][1]) : NaN).toBeLessThan(0.01);
+});
+
+it("throws for intersections closer together than their plates reach", () => {
+  const network: RoadNetwork = {
+    junctions: [
+      { id: "a", at: [0, 0] },
+      { id: "b", at: [12, 0] },
+      { id: "an", at: [0, -200] },
+      { id: "as", at: [0, 200] },
+      { id: "bn", at: [12, -200] },
+      { id: "bs", at: [12, 200] },
+    ],
+    ways: [
+      { id: "link", from: "a", to: "b", section: street({ lanes: 2 }) },
+      { from: "an", to: "a", section: street({ lanes: 2 }) },
+      { from: "a", to: "as", section: street({ lanes: 2 }) },
+      { from: "bn", to: "b", section: street({ lanes: 2 }) },
+      { from: "b", to: "bs", section: street({ lanes: 2 }) },
+    ],
+  };
+  expect(() => align(network)).toThrow(/way link is too short/);
 });

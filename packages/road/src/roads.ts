@@ -235,16 +235,16 @@ export class Roads extends Object3D {
     this.anchor.visible = true;
   }
 
-  /**
-   * Stop drawing for good, reporting why: as `error`, on the manager, and thrown in a microtask, outside three's render,
-   * which a throw inside would leave unable to render again.
-   */
   /** Draw nothing more: its meshes, and what draws its repeats, which hold the instances last placed. */
   private hide(): void {
     this.anchor.visible = false;
     for (const repeat of this.repeats.values()) repeat.visible = false;
   }
 
+  /**
+   * Stop drawing for good, reporting why: as `error`, on the manager, and thrown in a microtask, outside three's render,
+   * which a throw inside would leave unable to render again.
+   */
   private fail(reason: unknown): void {
     const error = reason instanceof Error ? reason : new Error(String(reason));
     this.failure = error;
