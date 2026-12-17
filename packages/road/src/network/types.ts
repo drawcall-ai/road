@@ -100,8 +100,10 @@ export interface Section {
 export type Station = number | readonly [number, number];
 
 /**
- * What a strip is: it sets its surface, how high it is raised, and which strips get end markings. A track's surface
- * paints standard-gauge rails and sleepers every 0.6 m as `track` lays them, which show from afar.
+ * What a strip is: it sets its surface, how high it is raised, and which strips get end markings. Lanes and shoulders
+ * are asphalt, cycle lanes red asphalt, sidewalks paving raised 12 cm, medians and verges grass, islands grass raised
+ * 15 cm, tracks ballast; only lanes get end markings. A track's surface paints standard-gauge rails and sleepers every
+ * 0.6 m as `track` lays them, which show from afar.
  */
 export type StripKind = "lane" | "shoulder" | "cycle" | "sidewalk" | "median" | "verge" | "island" | "track";
 
@@ -134,20 +136,21 @@ export interface MarkingLine {
 
 /**
  * Where an extrusion or a repeat lies on a way: along `boundary`, numbered as `Section.reference`, `offset` metres to
- * the right of it, from station `from` to station `to`, negative stations counting back from the way's end. Along the
- * whole way by default. A strip's taper or end leaves it in place: give it the strip's stations to follow the strip.
+ * the right of it, from `from` to `to`; along the whole way by default. A strip's taper or end leaves it in place:
+ * give it the strip's `from` and `to` to follow the strip, and it lies where the strip is whole.
  */
 interface Placement {
   boundary: number;
   offset?: number;
-  from?: number;
-  to?: number;
+  from?: Station;
+  to?: Station;
 }
 
 /**
  * A 2D outline swept along a way: a rail head, a barrier beam, a kerb. Points are `[across, up]` in metres from where
  * it sits on the way's surface, below any raise of sidewalks and islands, across to the right. Consecutive points form
- * the faces, at most six of them, each facing to the left of the direction it runs in. It lowers into the road over
+ * the faces, at most six of them, each facing to the left of the direction it runs in; an outline need neither close
+ * nor touch the surface, as a guard rail's beam does neither. It lowers into the road over
  * the last 2 m before each of its ends: at `from` and `to`, and where its way enters a plate or ring, as kerbs do.
  */
 export interface Extrusion extends Placement {
@@ -170,7 +173,7 @@ export interface Repeat extends Placement {
   name: string;
   spacing: number;
   phase?: number;
-  /** Radius around an instance's origin that its object fits in, which bounds the instance clusters. */
+  /** Radius around an instance's origin that its object fits in at scale 1, which bounds the instance clusters. */
   extent: number;
   /** Turn about the up axis in radians: 0 faces the instance's -z along the way, its +x to the way's right. */
   turn?: number;

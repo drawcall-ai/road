@@ -42,15 +42,35 @@ The ways near a junction blend onto one surface, so they meet without steps: a p
 
 A junction is a point, so complex interchanges are built from these: ramps, ways with heights for their bridges, loops with tight radii.
 
-## Sections and markings
+## Author sections
 
-`street`, `motorway`, `ramp` and `track` return fresh sections of German roads and railways; change them, or write your own. Lanes get the end markings a junction asks for: stop lines, yield lines and arrows only on lanes driving towards that end, zebra crossings across every lane. Markings sit on strip boundaries, so a strip that tapers out brings its neighbours' markings together, and dashes run along the station, never restarting at tiles. `markings` holds the German styles; a marking of your own is a plain object.
+`street`, `motorway`, `ramp` and `track` return fresh sections of German roads and railways. A section is plain data that bakes with the network: change a preset by spreading it into a new object, since its arrays are read-only, or write your own.
 
-To mirror an extrusion's outline, as for a kerb on the other side, negate its x and reverse its points, so that its faces still face out. Repeats of one name share one set of instances across every section that names it.
+Everything in a section is placed in one frame. Across the way, strips lie side by side from left to right, looking along the way; boundary 0 is the left edge, `strips.length` the right edge, and a fraction lies within a strip. Markings sit on boundaries; extrusions and repeats sit on a boundary and an `offset` in metres to its right. Along the way, stations count from the way's start, and negative ones back from its end, which is how to place anything near an end without knowing the way's length. A strip may start, end or taper; extrusions and repeats do not follow it on their own: give them the strip's `from` and `to`, and they lie where it is whole, as the motorway's right guard rail follows a hard shoulder that starts past a gore.
+
+```ts
+import { street, type Extrusion, type Repeat, type Section } from "@drawcall/road";
+
+const base = street({ lanes: 2 });
+const edge = base.strips.length;
+// A noise wall at the back of the right sidewalk, facing the road, from 50 m to 40 m before the way's end.
+const wall: Extrusion = { outline: [[-0.25, 0], [-0.25, 2.5], [0, 2.5]], boundary: edge, from: 50, to: -40, color: 0x8a8f86 };
+// Trees halfway across the left sidewalk, clear of the crossings at both ends, each a little off its place, and some missing.
+const trees: Repeat = { name: "tree", spacing: 14, boundary: 0.5, extent: 7, from: 35, to: -35, jitter: { along: 2, turn: Math.PI, scale: [0.8, 1.2] }, chance: 0.8 };
+const avenue: Section = { ...base, extrusions: [...(base.extrusions ?? []), wall], repeats: [...(base.repeats ?? []), trees] };
+```
+
+Keep what a section places within its strips: on an embankment or a bridge nothing lies beyond them, so a post or a beam outside floats. On a way a ramp branches from, put an edge barrier just inside its outermost strip rather than adding a verge beyond it, since the branch continues that outermost strip.
+
+An outline's faces face to the left of the direction its points run, so the wall above, facing the road on its left, runs up its inner face; mirror an outline for the other side by negating x and reversing its points. An extrusion lowers into the road over its last 2 m at either end, as a guard rail's ends do, and at plates and rings, as kerbs do. Without an environment map, a metalness near 1 renders nearly black: keep steel's low unless the scene gives it something to reflect.
+
+Each repeat name is one set of instances the app draws with an object of its own, so several repeats of one name, such as parked cars of different `color`s, share one Lod. `jitter` and `chance` vary each instance from its way's id, its repeat's index in the section and its place along the way: it stands in the same spot whenever its tile loads, and moves when those change.
+
+Lanes get the end markings a junction asks for: stop lines, yield lines and arrows only on lanes driving towards that end, zebra crossings across every lane. A strip that tapers out brings its neighbours' markings together, and dashes run along the station, never restarting at tiles. `markings` holds the German styles; a marking of your own is a plain object.
 
 ## Give the terrain
 
-A `Terrain` is one height function written twice; both must agree, since the GPU lays ways and flanks with the TSL one and queries answer with the JS one. Keep it fixed while a `Roads` draws it: junctions and repeats are placed once, as their tiles arrive. Ways lie 15 cm above it, a canted way raised so that its low edge does, and flanks reach below it, which hides the difference to a terrain mesh that approximates the function, as long as the mesh never rises above it: sink a coarse distant mesh a little with distance. For [@drawcall/terrain](https://github.com/drawcall-ai/terrain/blob/main/packages/terrain/skills/terrain/SKILL.md), read a height grid of the region with its `heights` and sample the same grid in both functions. The TSL one runs in compute passes too: give it the grid as a texture, read with `textureLoad` or at level 0, never as a storage buffer, which those passes have no binding left for.
+A `Terrain` is one height function written twice; both must agree, since the GPU lays ways and flanks with the TSL one and queries answer with the JS one. Keep it fixed while a `Roads` draws it: junctions and repeats are placed once, as their tiles arrive. Ways lie 15 cm above it where they come closest to it, at their curve or an edge, and flanks reach below it, which hides the difference to a terrain mesh that approximates the function, as long as the mesh never rises above it: sink a coarse distant mesh a little with distance. For [@drawcall/terrain](https://github.com/drawcall-ai/terrain/blob/main/packages/terrain/skills/terrain/SKILL.md), read a height grid of the region with its `heights` and sample the same grid in both functions. The TSL one runs in compute passes too: give it the grid as a texture, read with `textureLoad` or at level 0, never as a storage buffer, which those passes have no binding left for.
 
 ## Draw repeats
 
@@ -72,21 +92,7 @@ for (const repeat of roads.repeats.values()) {
 
 The finest tiles, and with them repeats, gores and extrusions, load within about as many metres of the camera as the canvas is CSS pixels tall, at `Roads.quality` 1 and a 55° field of view, where an 8 m mast spans some 8 pixels: draw objects at that size, as a Lod's coarsest level does, rather than expect them farther out.
 
-Vary a repeat at random with `jitter` and `chance`: rows of trees, a few askew and some missing, or cars parked along a kerb, about half the spaces taken. Each instance draws its variation from its way, its repeat and its place along the way, so it stands in the same spot whenever its tile loads, but changes when the way's id or its section's repeats change. `from` and `to` keep a repeat to stations of a way, such as clear of the crossings at its ends; negative ones count back from its end. Several repeats of one name, such as cars of different `color`, share one set of instances and one Lod:
-
-```ts
-const tree: Repeat = {
-  name: "tree", spacing: 14, boundary: 0.5, extent: 7, from: 35, to: -35,
-  jitter: { along: 2, across: 0.3, turn: Math.PI, scale: [0.75, 1.25] },
-  chance: 0.8,
-};
-const avenue = street({ lanes: 2 });
-const section = { ...avenue, repeats: [...(avenue.repeats ?? []), tree] };
-```
-
-`extent` is the object's radius at scale 1: the clusters grow it by the largest scale, and their `minScale` and `maxScale` tell a Lod how large instances can be. Jitter along a way stays under half the spacing.
-
-Stand repeats within their section's strips, as the presets' posts, masts and sleepers do: beyond them, nothing is under them on an embankment or a bridge. Model each object standing at its origin, its front along -z and its +x to the way's right; an arm reaching over the way from the right side extends along -x. An `InstancedMesh` with `count` set to `repeat.count` and `frustumCulled` off draws every instance, cleared instances at scale 0; prefer a Lod, which culls by cluster and draws only live instances.
+Model each object standing at its origin, its front along -z and its +x to the way's right; an arm reaching over the way from the right side extends along -x. An `InstancedMesh` with `count` set to `repeat.count` and `frustumCulled` off draws every instance, cleared instances at scale 0; prefer a Lod, which culls by cluster and draws only live instances.
 
 ## Materials
 

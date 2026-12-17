@@ -40,14 +40,13 @@ export class TableBuilder {
     return start;
   }
 
-  repeat({ name, extent, spacing, from = 0, to = 0, jitter = {}, chance = 1 }: Repeat): number {
+  repeat({ name, extent, spacing, jitter = {}, chance = 1 }: Repeat): number {
     const { along = 0, across = 0, turn = 0, scale: [low, high] = [1, 1] } = jitter;
     const check = (valid: boolean, what: string) => {
       if (!valid) throw new Error(`repeat ${name}: ${what}`);
     };
     check(spacing > 0 && Number.isFinite(spacing), `spacing is a positive number of metres, not ${spacing}`);
     check(extent >= 0 && Number.isFinite(extent), `extent is a number of metres, not ${extent}`);
-    check(Number.isFinite(from) && Number.isFinite(to), `from and to are stations, not ${from} and ${to}`);
     check(along >= 0 && along < spacing / 2, `jitter.along is under half the spacing, ${spacing / 2} m, not ${along}`);
     check(across >= 0 && Number.isFinite(across) && turn >= 0 && Number.isFinite(turn), "jitter.across and jitter.turn are finite and not negative");
     check(low > 0 && high >= low && Number.isFinite(high), `jitter.scale is [low, high] with 0 < low <= high, not [${low}, ${high}]`);

@@ -59,7 +59,7 @@ export interface MotorwayOptions {
   extra?: { from: Station; to?: never } | { to: Station; from?: never };
   /**
    * Where the right hard shoulder starts and ends, as beside a gore; along the whole way by default. The right guard
-   * rail runs where the shoulder is whole.
+   * rail runs where the right shoulder is whole.
    */
   shoulder?: { from?: Station; to?: Station };
 }
@@ -93,9 +93,8 @@ export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): 
   }
   add(right, null);
   const median = lanes + 2;
-  // Where the right shoulder is whole: after its taper in, before its taper out.
-  const whole = { from: last(shoulder?.from), to: first(shoulder?.to) };
-  const rails = [guardRail(0, -1), guardRail(strips.length, 1, whole)];
+  // The right rail stays clear of a gore beside the shoulder, and runs on along an extra lane.
+  const rails = [guardRail(0, -1), guardRail(strips.length, 1, { from: shoulder?.from, to: shoulder?.to })];
   return {
     strips,
     markings: marks,
@@ -217,7 +216,7 @@ function wall(boundary: number): Extrusion {
  * stations of `range`: its W-beam 0.45 to 0.76 m above the road just inside the edge, facing the traffic, and its posts
  * named `guard post` every 2 m behind it.
  */
-function guardRail(boundary: number, side: -1 | 1, range: { from?: number; to?: number } = {}): [Extrusion, Repeat] {
+function guardRail(boundary: number, side: -1 | 1, range: { from?: Station; to?: Station } = {}): [Extrusion, Repeat] {
   // Top to bottom, so that its faces face across to the right, towards the traffic beside a left edge.
   const outline: OutlinePoint[] = [
     [0.02, 0.76],
@@ -231,11 +230,6 @@ function guardRail(boundary: number, side: -1 | 1, range: { from?: number; to?: 
   const beam: Extrusion = { outline: side < 0 ? outline : mirror(outline), boundary, offset: -side * 0.1, ...range, color: 0xb4b8bb, roughness: 0.45, metalness: 0.25 };
   return [beam, { name: "guard post", spacing: 2, boundary, offset: -side * 0.05, ...range, extent: 1, turn: side < 0 ? Math.PI : 0 }];
 }
-
-/** Where a strip starting at `station` is whole, past any taper. */
-const last = (station: Station | undefined): number | undefined => (typeof station === "object" ? station[1] : station);
-/** Where a strip ending at `station` is still whole, before any taper. */
-const first = (station: Station | undefined): number | undefined => (typeof station === "object" ? station[0] : station);
 
 /** `outline` mirrored across, its points reversed so that its faces still face out. */
 const mirror = (outline: readonly OutlinePoint[]): OutlinePoint[] => outline.map(([across, up]): OutlinePoint => [-across, up]).reverse();

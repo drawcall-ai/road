@@ -57,10 +57,13 @@ export function layStrips(section: Section, length: number): LaidStrip[] {
 export const stationOn = (s: number, length: number): number => (s < 0 ? length + s : s);
 
 /**
- * The stations an extrusion or a repeat lies between on a way of `length`: `[-FAR, FAR]` without `from` or `to`.
+ * The stations an extrusion or a repeat lies between on a way of `length`, past a taper where it starts and before one
+ * where it ends: `[-FAR, FAR]` without `from` or `to`.
  */
-export function rangeOf({ from, to }: { from?: number; to?: number }, length: number, what: string): [number, number] {
-  const range: [number, number] = [from === undefined ? -FAR : stationOn(from, length), to === undefined ? FAR : stationOn(to, length)];
+export function rangeOf({ from, to }: { from?: Station; to?: Station }, length: number, what: string): [number, number] {
+  const start = typeof from === "object" ? from[1] : from;
+  const end = typeof to === "object" ? to[0] : to;
+  const range: [number, number] = [start === undefined ? -FAR : stationOn(start, length), end === undefined ? FAR : stationOn(end, length)];
   if (!(range[1] > range[0])) throw new Error(`${what}: from must come before to, not ${range[0]} m and ${range[1]} m along its way`);
   return range;
 }
