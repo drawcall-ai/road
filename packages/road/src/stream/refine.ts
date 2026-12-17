@@ -54,9 +54,13 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
       measure(child, terrain);
       return view.frustum.intersectsBox(child.box);
     });
-    // The view uses its children too, those still to draw included: no sibling's arrival evicts them.
-    for (const child of seen) child.used = round;
-    if (deeper || ahead > MAX_ERROR) for (const child of seen) if (!ready(child)) want(child, Math.max(error, ahead));
+    // A tile refining, or about to, uses its children too, those still to draw included: no sibling's arrival evicts
+    // them. Those of a tile drawing in their place are free to go.
+    if (deeper || ahead > MAX_ERROR)
+      for (const child of seen) {
+        child.used = round;
+        if (!ready(child)) want(child, Math.max(error, ahead));
+      }
     if (deeper && !seen.every(settled)) complete = false;
     if (deeper && seen.every(ready)) {
       for (const child of seen) visit(child);

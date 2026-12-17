@@ -132,3 +132,38 @@ it("refuses to be cloned with its scene, saying what to do instead", () => {
   expect(() => new Scene().add(roads).clone()).toThrow(/make another from the same RoadIndex/);
   roads.dispose();
 });
+
+it("draws no more of the screen at a lower quality, only less detail", async () => {
+  const manager = new LoadingManager();
+  let loading = false;
+  manager.onStart = () => (loading = true);
+  manager.onLoad = () => (loading = false);
+  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  const scene = new Scene().add(new AmbientLight(0xffffff, 1.2), roads);
+  // From afar, where ways draw as ribbons at least a pixel or two wide.
+  camera.position.set(-3000, 3000, 4000);
+  camera.lookAt(0, 0, 0);
+  const covered = async (quality: number) => {
+    Roads.quality = quality;
+    const frame = async () => {
+      gpu.renderer.render(scene, camera);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+    await frame();
+    await frame();
+    while (loading) await frame();
+    await frame();
+    const pixels = await gpu.canvas.readPixels();
+    let road = 0;
+    for (let i = 0; i < pixels.length; i += 4) if ((pixels[i + 3] ?? 0) > 0) road++;
+    return road;
+  };
+  try {
+    const full = await covered(1);
+    expect(full).toBeGreaterThan(0);
+    expect(await covered(0.35)).toBeLessThanOrEqual(full);
+  } finally {
+    Roads.quality = 1;
+    roads.dispose();
+  }
+});

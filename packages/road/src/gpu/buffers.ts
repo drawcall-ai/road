@@ -93,6 +93,8 @@ export class Buffers {
     camera: uniform(new Vector3()),
     /** Pixels a metre covers one metre from the camera, times Roads.quality. */
     pixels: uniform(1),
+    /** Roads.quality, which `pixels` includes: what turns its pixels back into the screen's. */
+    quality: uniform(1),
     ortho: uniform(0),
     /** The camera's frustum planes, relative to the camera's position. */
     frustum: Array.from({ length: 6 }, () => uniform(new Vector4())),

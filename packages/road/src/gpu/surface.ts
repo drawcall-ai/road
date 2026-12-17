@@ -28,7 +28,7 @@ export interface SurfaceNodes {
 
 export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeMaterial; nodes: SurfaceNodes } {
   const bindings = buffers.render;
-  const { camera, pixels, ortho } = buffers.uniforms;
+  const { camera, pixels, ortho, quality } = buffers.uniforms;
   const a = varyingProperty("vec4", "roadA");
   const b = varyingProperty("vec4", "roadB");
   const c = varyingProperty("uvec4", "roadC");
@@ -55,11 +55,11 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
       const left = select(merged, lay.first, lay.left).toVar();
       const right = select(merged, lay.last, lay.right).toVar();
       If(merged, () => {
-        // A ribbon at least RIBBON_PIXELS wide, so that a far road never breaks up.
+        // A ribbon at least RIBBON_PIXELS of the screen wide, so that a far road never breaks up.
         const height = mix(ground(bindings, frame.point).add(CLEARANCE), lagrange(segment.height, u), lagrange(segment.weight, u));
         const distance = max(vec3(frame.point.x, height.sub(camera.y), frame.point.y).length(), 0.5);
         const perMetre = select(ortho.equal(1), pixels, pixels.div(distance));
-        const half = max(right.sub(left).mul(0.5), float(RIBBON_PIXELS).div(perMetre).mul(0.5));
+        const half = max(right.sub(left).mul(0.5), float(RIBBON_PIXELS).mul(quality).div(perMetre).mul(0.5));
         const middle = left.add(right).mul(0.5).toVar();
         left.assign(middle.sub(half));
         right.assign(middle.add(half));

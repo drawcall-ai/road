@@ -330,3 +330,27 @@ it("makes room only for tiles a view wants, letting one that arrived too late go
   expect([a, b].every((node) => node.state === "resident")).toBe(true);
   expect(late.state).toBe("absent");
 });
+
+it("lets the children of a tile that draws in their place go, to make room for what a view wants", async () => {
+  // An avenue 6 km long, with many leaves.
+  const avenue = bake({
+    junctions: Array.from({ length: 25 }, (_, i) => ({ id: `j${i}`, at: [i * 250, 0] as const })),
+    ways: Array.from({ length: 24 }, (_, i) => ({ from: `j${i}`, to: `j${i + 1}`, section: street() })),
+  });
+  const index: IndexFile = JSON.parse(new TextDecoder().decode(avenue["index.json"]));
+  const root = tileTree(index);
+  const room = store(10);
+  const loads = new Loads(new RoadIndex(index, async (name) => avenue[name] ?? new Uint8Array()), room, () => undefined);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  try {
+    // Up close over its west end, then the whole avenue, one level coarser than the leaves.
+    await settle(root, loads, view([800, 0], 800), 0);
+    const whole = view([3000, 0], 3200);
+    whole.pixels = 0.9;
+    const refinement = await settle(root, loads, whole, 1000);
+    expect(refinement.draw.every((node) => node.state === "resident" || node.state === "empty")).toBe(true);
+    expect([...loads.residents.keys()].every((node) => refinement.draw.includes(node) || node.level < (refinement.draw[0]?.level ?? 0))).toBe(true);
+  } finally {
+    warn.mockRestore();
+  }
+});
