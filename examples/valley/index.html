@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>Valley — @drawcall/road</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #b9cbd9;
+        font:
+          13px/1.45 ui-sans-serif,
+          system-ui,
+          sans-serif;
+        color: #f2f2ee;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+      }
+      #panel {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        max-width: calc(100vw - 44px);
+        background: rgba(20, 22, 24, 0.62);
+        backdrop-filter: blur(8px);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      h1 {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 0 8px;
+      }
+      #views {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: rgba(255, 255, 255, 0.16);
+        border: 0;
+        border-radius: 6px;
+        padding: 6px 11px;
+        cursor: pointer;
+      }
+      #stats {
+        font:
+          11px ui-monospace,
+          monospace;
+        margin-top: 8px;
+        opacity: 0.85;
+      }
+      .hint {
+        opacity: 0.6;
+        margin-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="panel">
+      <h1>A valley's roads and railways</h1>
+      <div id="views"></div>
+      <div id="stats">Loading…</div>
+      <div class="hint">Drag to pan, right-drag or two fingers to turn, scroll or pinch to zoom.</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

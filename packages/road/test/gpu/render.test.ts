@@ -2,8 +2,7 @@ import { afterAll, expect, it } from "vitest";
 import { createCanvas } from "@drawcall/webgpu";
 import { cos, sin } from "three/tsl";
 import { AmbientLight, DirectionalLight, LoadingManager, PerspectiveCamera, Scene, WebGPURenderer, type Node } from "three/webgpu";
-import { RoadIndex, Roads, type Terrain } from "../../src/index.js";
-import { bake, type IndexFile } from "../../src/bake/index.js";
+import { bakeRoads, Roads, type Terrain } from "../../src/index.js";
 import { ground, town } from "../fixtures/town.js";
 
 const terrain: Terrain = {
@@ -28,9 +27,7 @@ afterAll(async () => {
 });
 
 it("draws roads once the tiles its view needs have arrived", async () => {
-  const outputs = bake(town());
-  const file: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
-  const index = new RoadIndex(file, async (name) => outputs[name] ?? new Uint8Array());
+  const index = bakeRoads(town());
   const manager = new LoadingManager();
   let loading = false;
   manager.onStart = () => (loading = true);

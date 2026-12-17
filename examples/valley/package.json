@@ -1,0 +1,28 @@
+{
+  "name": "@drawcall/road-example-valley",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "shots": "tsx scripts/shots.ts"
+  },
+  "dependencies": {
+    "@drawcall/cache": "^0.15.2",
+    "@drawcall/lod": "^0.16.1",
+    "@drawcall/road": "workspace:*",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@drawcall/webgpu": "^0.3.0",
+    "@types/node": "^24.13.6",
+    "@types/three": "^0.187.0",
+    "@webgpu/types": "^0.1.74",
+    "sharp": "^0.35.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5"
+  }
+}

@@ -11,4 +11,4 @@ packages/*/LICENSE
 
 # Warmed caches: the example's and the Node loader test's.
 examples/*/public/_cache/
-packages/road/test/node/public/_cache/
+packages/road/test/loader/public/_cache/

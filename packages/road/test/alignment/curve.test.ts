@@ -39,3 +39,12 @@ it("fits Béziers to arcs and clothoids within the finest tolerance over 20 m", 
   const curve = planCurve([0, 0], [{ at: [300, 0], radius: 120, spiral: 60 }], [300, 300]);
   for (let s = 0; s + 20 <= curve.length; s += 20) expect(fitError(curve, fitBezier(curve, s, s + 20), s, s + 20)).toBeLessThan(0.01);
 });
+
+it("leaves and reaches its ends on given headings when both turn onto each other", () => {
+  const curve = planCurve([600, 1300], [], [-600, 1300], { heading: Math.PI - 0.037, radius: 2000 }, { heading: Math.PI + 0.029, radius: 2000 });
+  expect(curve.heading(0)).toBeCloseTo(Math.PI - 0.037, 6);
+  expect(curve.heading(curve.length)).toBeCloseTo(Math.PI + 0.029, 6);
+  const [x, z] = curve.point(curve.length);
+  expect(x).toBeCloseTo(-600, 4);
+  expect(z).toBeCloseTo(1300, 4);
+});

@@ -56,8 +56,8 @@ export interface MotorwayOptions {
    * the hard shoulder gives way to it, so give one of the two.
    */
   extra?: { from: Station; to?: never } | { to: Station; from?: never };
-  /** Where the right hard shoulder starts, as beside a gore; from the start by default. */
-  shoulder?: Station;
+  /** Where the right hard shoulder starts and ends, as beside a gore; along the whole way by default. */
+  shoulder?: { from?: Station; to?: Station };
 }
 
 /**
@@ -83,8 +83,8 @@ export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): 
   if (extra?.from !== undefined) Object.assign(right, { to: extra.from });
   if (extra?.to !== undefined) Object.assign(right, { from: extra.to });
   if (shoulder !== undefined) {
-    if (extra) throw new Error("motorway: give the right hard shoulder its own start or an extra lane, not both");
-    Object.assign(right, { from: shoulder });
+    if (extra) throw new Error("motorway: give the right hard shoulder its own stretch or an extra lane, not both");
+    Object.assign(right, shoulder);
   }
   add(right, null);
   const median = lanes + 2;

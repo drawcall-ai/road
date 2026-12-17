@@ -4,6 +4,7 @@ import { segmentsOf } from "../alignment/segments.js";
 import { crossings, detailOf, errorOf, gridOf, keeps, leafCrossings, tileSize, type Grid } from "./pyramid.js";
 import { TableBuilder, type Tables } from "./tables.js";
 import { encodeTile, midpoint, type TileContent, type TileSummary } from "./tile.js";
+import { RoadIndex } from "../loader/road-index.js";
 
 // Baking: the network laid out, cut into the tile pyramid's levels, and written as `index.json` and one GPU-ready file
 // per tile. Pure computation on plain data: it runs wherever the app does, in Node for the cache or in a browser.
@@ -40,6 +41,21 @@ export const INDEX_FORMAT = 1;
 
 export const tileName = (level: number, x: number, z: number): string => `tile-${level}-${x}-${z}.bin`;
 
+/**
+ * Bake `network` here and now, without a cache: for tools, tests and editors. Apps load baked networks with
+ * `CachedRoadLoader`, which bakes once and serves the files.
+ */
+export function bakeRoads(network: RoadNetwork): RoadIndex {
+  const outputs = bake(network);
+  const file: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
+  return new RoadIndex(file, async (name) => {
+    const bytes = outputs[name];
+    if (!bytes) throw new Error(`bakeRoads: no tile ${name}`);
+    return bytes;
+  });
+}
+
+/** `network` baked into named outputs: `index.json` and a file per tile. */
 export function bake(network: RoadNetwork): Record<string, Uint8Array> {
   const laid = layNetwork(network);
   const grid = gridOf(laid);

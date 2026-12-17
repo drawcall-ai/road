@@ -83,8 +83,13 @@ export function planCurve(start: Point, via: readonly Via[], end: Point, leave?:
     ...via.map((v, i) => ({ at: v.at, radius: v.radius ?? 0, spiral: v.spiral ?? 0, via: i })),
     { at: end, radius: 0, spiral: 0 },
   ];
-  if (leave) corners = withTangent(corners, leave);
-  if (reach) corners = withTangent(corners.slice().reverse(), { heading: reach.heading + Math.PI, radius: reach.radius }).reverse();
+  const back = reach && { heading: reach.heading + Math.PI, radius: reach.radius };
+  // With a tangent at both ends and no via point between, each end's virtual corner turns onto the other's: solve
+  // them in turn until they settle.
+  for (let pass = 0; pass < (leave && back && via.length === 0 ? 8 : 1); pass++) {
+    if (leave) corners = withTangent(corners, leave, "leave");
+    if (back) corners = withTangent(corners.slice().reverse(), back, "reach").reverse();
+  }
   return layout(corners, via.length);
 }
 
@@ -92,8 +97,10 @@ interface Corner {
   at: Point;
   radius: number;
   spiral: number;
-  /** The via point it is, if it is one rather than the virtual corner of a tangent. */
+  /** The via point it is, if it is one. */
   via?: number;
+  /** Which end's tangent it is the virtual corner of, if it is one: `withTangent` places it anew. */
+  virtual?: "leave" | "reach";
 }
 
 /** A turn at a corner between incoming direction `u` and outgoing `v`: its signed deflection and tangent length. */
@@ -121,7 +128,8 @@ function turnAt(u: Point, v: Point, radius: number, spiral: number): Turn {
  * `corners` with a virtual corner on the ray from the first point along `tangent.heading`, placed so that its turn
  * starts right at the first point: the curve then leaves on that heading.
  */
-function withTangent(corners: Corner[], tangent: Tangent): Corner[] {
+function withTangent(given: Corner[], tangent: Tangent, end: "leave" | "reach"): Corner[] {
+  const corners = given[1]?.virtual === end ? given.filter((_, i) => i !== 1) : given;
   const [first, next] = corners;
   if (!first || !next) throw new Error("planCurve: a curve needs two points");
   const ray: Point = [Math.cos(tangent.heading), Math.sin(tangent.heading)];
@@ -148,7 +156,7 @@ function withTangent(corners: Corner[], tangent: Tangent): Corner[] {
     if (excess(a) > 0) low = a;
     else high = a;
   }
-  return [first, { at: pointAt(high), radius: tangent.radius, spiral: 0 }, ...corners.slice(1)];
+  return [first, { at: pointAt(high), radius: tangent.radius, spiral: 0, virtual: end }, ...corners.slice(1)];
 }
 
 function layout(corners: readonly Corner[], vias: number): PlanCurve {

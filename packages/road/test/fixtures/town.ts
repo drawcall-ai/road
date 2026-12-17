@@ -29,7 +29,7 @@ export function town(): RoadNetwork {
       { from: "cross", to: "south", section: street() },
       { from: "south", to: "southEast", via: [{ at: [150, 320], radius: 60, spiral: 20 }], section: street() },
       { id: "in", from: "a", to: "exit", section: motorway({ extra: { from: [-300, -240] } }) },
-      { id: "out", from: "exit", to: "b", section: motorway({ shoulder: [150, 210] }) },
+      { id: "out", from: "exit", to: "b", section: motorway({ shoulder: { from: [150, 210] } }) },
       { id: "ramp", from: "exit", to: "rampEnd", via: [{ at: [300, 940], radius: 200 }], section: ramp() },
       { id: "main", from: "r1", to: "switch", via: [{ at: [-600, -820], y: 12 }], section: track({ tracks: 2 }) },
       { from: "switch", to: "r2", section: track({ tracks: 2 }) },
