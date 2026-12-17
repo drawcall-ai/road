@@ -31,8 +31,10 @@ export interface Junction {
   y?: number;
   /** `intersection` by default. */
   kind?: "intersection" | "roundabout" | "ramp" | "turnout";
-  /** A roundabout's outer radius, 14 m by default; the curve radius a ramp's or turnout's branch leaves with, 250 m or 190 m by default. */
+  /** A roundabout's outer radius, 14 m by default. */
   radius?: number;
+  /** The curve radius a ramp's or turnout's branch leaves or joins with, 250 m or 190 m by default. */
+  branchRadius?: number;
   /**
    * Markings where the ways enter an intersection or roundabout: `signals` gives every lane a stop line and an arrow,
    * `priority` gives yield teeth to every way narrower than the widest, `none` gives nothing. A roundabout's entries
@@ -130,7 +132,7 @@ export interface MarkingLine {
 export interface Extrusion {
   outline: readonly Point[];
   /** The boundary it sits on, fractional within a strip, as `Section.reference`. */
-  at: number;
+  boundary: number;
   /** Moves it across, to the right, in metres. */
   offset?: number;
   /** sRGB hex. */
@@ -149,7 +151,7 @@ export interface Repeat {
   spacing: number;
   phase?: number;
   /** The boundary they stand on, fractional within a strip, as `Section.reference`. */
-  at: number;
+  boundary: number;
   offset?: number;
   /** Radius around an instance's origin that its object fits in, which bounds the instance clusters. */
   extent: number;

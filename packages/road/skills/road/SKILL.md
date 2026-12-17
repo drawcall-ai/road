@@ -37,7 +37,7 @@ The ways near a junction blend onto one surface, so they meet without steps: a p
 
 - An intersection cuts its ways back around a plate with rounded corners. Two ways meeting head on just continue, so a long way can be split into several.
 - A roundabout lays a ring around a kerbed island and cuts its ways back to it.
-- A `ramp` joins exactly three ways: two through ways and a branch leaving or joining one of them. The branch continues the outermost strip of the through way opposite it, so give that way an extra lane ending at the junction for an exit, or starting there for an entry: `motorway({ extra: { from: [-320, -260] } })` widens one in, starting 320 m before its end. A hatched gore opens between the branch and the through way alongside it, which must have nothing outside its lanes until the gore has ended: `motorway({ shoulder: { from: [160, 220] } })` starts its hard shoulder after it. Lay the branch's first via point well off the through way, on the side it leaves to, and give it a `ramp({ side })` for that side.
+- A `ramp` joins exactly three ways: two through ways and a branch leaving or joining one of them. The branch continues the outermost strip of the through way opposite it, so give that way an extra lane ending at the junction for an exit, or starting there for an entry: `motorway({ extra: { from: [-320, -260] } })` widens one in, starting 320 m before its end. A hatched gore opens between the branch and the through way alongside it, which must have nothing outside its lanes until the gore has ended: `motorway({ shoulder: { from: [160, 220] } })` starts its hard shoulder after it. Lay the branch's first via point well off the through way, on the side it leaves to, and give it a `ramp({ side })` for that side. The junction's `branchRadius` sets the curve the branch leaves or joins with.
 - A `turnout` does the same for tracks: the branch continues the outermost track on its side from its middle.
 
 A junction is a point, so complex interchanges are built from these: ramps, ways with heights for their bridges, loops with tight radii.
@@ -74,7 +74,16 @@ Model each object standing at its origin, its front along -z and its +x to the w
 
 ## Materials
 
-Add to `roads.materials` before the first render, since their pipelines compile once and never change as tiles stream. `roads.nodes` gives the surface's station, offset, strip kind and paint coverage for that: wet asphalt darkens, paint less so, with `material.colorNode = material.colorNode.mul(mix(0.7, 1, roads.nodes.marking))`. Shadow maps draw what the camera's view drew.
+Add to `roads.materials` before the first render, since their pipelines compile once and never change as tiles stream. `roads.nodes` gives the surface's station, offset, strip kind and paint coverage for that; wet asphalt darkens, paint less so:
+
+```ts
+import { mix } from "three/tsl";
+
+const { surface } = roads.materials;
+if (surface.colorNode) surface.colorNode = surface.colorNode.mul(mix(0.7, 1, roads.nodes.marking));
+```
+
+Shadow maps draw what the camera's view drew.
 
 ## Stream, steer quality, and capture complete frames
 

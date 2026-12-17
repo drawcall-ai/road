@@ -41,7 +41,7 @@ export function splitOf(junction: Junction, arms: readonly Arm[]): Split {
 /** The tangent each of the split's ways meets the junction on, by way and side. */
 export function tangentsOf(split: Split): { way: number; side: Side; tangent: Tangent }[] {
   const { junction, heading, along, opposite, branch } = split;
-  const radius = junction.radius ?? (junction.kind === "ramp" ? 250 : 190);
+  const radius = junction.branchRadius ?? (junction.kind === "ramp" ? 250 : 190);
   // A way starting at the junction leaves it heading away; one ending there reaches it heading in.
   const towards = (away: Point, side: Side): number => (side === "start" ? Math.atan2(away[1], away[0]) : Math.atan2(-away[1], -away[0]));
   const back: Point = [-heading[0], -heading[1]];

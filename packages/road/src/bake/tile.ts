@@ -184,7 +184,7 @@ function encodeSection(way: LaidWay, close: boolean, tables: TableBuilder): numb
     data.splice(
       (parts.extrusions + i * 2) * 4,
       8,
-      extrusion.at,
+      extrusion.boundary,
       extrusion.offset ?? 0,
       tables.outline(extrusion),
       extrusion.outline.length,
@@ -214,7 +214,7 @@ function spans(way: LaidWay, segment: Segment, local: number, tables: TableBuild
       first,
       count,
       repeat.spacing,
-      repeat.at,
+      repeat.boundary,
       repeat.offset ?? 0,
       slot,
       repeat.turn ?? 0,

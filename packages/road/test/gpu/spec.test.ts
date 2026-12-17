@@ -47,7 +47,7 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
   gather(tileTree(index));
   const residents = leaves.map(({ name, origin, box }) => {
     const resident = tiles.add(outputs[name] ?? new Uint8Array(), origin, box);
-    if (!resident) throw new Error("a tile did not fit");
+    if (typeof resident === "string") throw new Error(`a tile lacked ${resident}`);
     tiles.show(resident, true, [camera[0], camera[2]]);
     return { resident, origin };
   });
@@ -65,7 +65,7 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
   const results = storage(out, "vec4", total);
   const slotList = new StorageBufferAttribute(new Uint32Array(slots.map(({ slot }) => slot)), 1);
   const slotNode = storage(slotList, "uint", slots.length).toReadOnly();
-  const reads = buffers.writes;
+  const bindings = buffers.compute;
   const evaluate = Fn(() => {
     If(instanceIndex.lessThan(uint(total)), () => {
       const slot = slotNode.element(instanceIndex.div(SAMPLES.length)).toVar();
@@ -76,11 +76,11 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
         u = which.equal(k).select(float(su), u);
         offset = which.equal(k).select(float(so), offset);
       });
-      const segment = segmentOf(reads, slot);
-      const way = wayOf(reads, segment.way, segment.tile);
+      const segment = segmentOf(bindings, slot);
+      const way = wayOf(bindings, segment.way, segment.tile);
       const frame = frameAt(segment, u);
-      const spot = sample(reads, segment, way, frame, u, offset);
-      const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
+      const spot = sample(bindings, segment, way, frame, u, offset);
+      const raise = raiseOf(kindAt(bindings, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
       results.element(instanceIndex).assign(vec4(spot.at.x, spot.height.add(raise), spot.at.y, frame.s));
     });
   })().computeKernel([64]);

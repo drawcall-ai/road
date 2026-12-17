@@ -1,5 +1,5 @@
 import type { RoadIndex } from "../loader/road-index.js";
-import type { TileStore } from "../gpu/tiles.js";
+import type { Shortage, TileStore } from "../gpu/tiles.js";
 import type { TileNode } from "./tree.js";
 
 // Fetching and uploading tiles within a phone's budgets: a few fetches at a time, most wanted first, and about half a
@@ -55,6 +55,13 @@ export class Loads {
    * view used since before `frame`.
    */
   upload(want: readonly TileNode[], frame: number): void {
+    // A crowded tile no view wants any more lets go of its bytes; it is fetched again if one does.
+    for (const node of this.arrived)
+      if (node.state === "crowded" && !want.includes(node)) {
+        this.arrived.delete(node);
+        node.data = null;
+        node.state = "absent";
+      }
     const order = [...want.filter((node) => this.arrived.has(node)), ...[...this.arrived].filter((node) => !want.includes(node))];
     let budget = UPLOAD_BYTES;
     for (const node of order) {
@@ -62,8 +69,8 @@ export class Loads {
       const data = node.data;
       if (!data) continue;
       let resident = this.store.add(data, node.origin, node.box);
-      while (!resident && this.evict(frame)) resident = this.store.add(data, node.origin, node.box);
-      if (!resident) {
+      while (typeof resident === "string" && this.evict(frame, resident)) resident = this.store.add(data, node.origin, node.box);
+      if (typeof resident === "string") {
         // It tries again each frame, as the view moves on and frees room.
         node.state = "crowded";
         if (!this.warned) console.warn("Roads: the view needs more tiles than a Roads holds; coarser tiles draw in their place");
@@ -91,10 +98,11 @@ export class Loads {
     return this.resident;
   }
 
-  /** Free the tile used longest ago, before `frame`; false if there is none. */
-  private evict(frame: number): boolean {
+  /** Free the tile used longest ago, before `frame`, that frees what is short; false if there is none. */
+  private evict(frame: number, short: Shortage): boolean {
+    const frees = (node: TileNode) => short === "room" || (node.resident?.blocks.some((block) => block !== null) ?? false);
     let oldest: TileNode | null = null;
-    for (const node of this.resident) if (node.level > 0 && node.used < frame && (!oldest || node.used < oldest.used)) oldest = node;
+    for (const node of this.resident) if (node.level > 0 && node.used < frame && frees(node) && (!oldest || node.used < oldest.used)) oldest = node;
     if (!oldest?.resident) return false;
     this.store.remove(oldest.resident);
     oldest.resident = null;

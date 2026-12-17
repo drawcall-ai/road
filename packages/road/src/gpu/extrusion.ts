@@ -10,7 +10,7 @@ import { dropOf, frameAt, sample, sectionAt } from "./alignment.js";
 // quads along it, its outline read from the shared table; faces past the outline's end collapse.
 
 export function extrusionMaterial(buffers: Buffers): MeshStandardNodeMaterial {
-  const reads = buffers.reads;
+  const bindings = buffers.render;
   const { camera } = buffers.uniforms;
   const normal = varyingProperty("vec3", "roadExtrusionNormal");
   // Colour and roughness, decoded per vertex: an interpolated hex may come out a bit off.
@@ -28,12 +28,12 @@ export function extrusionMaterial(buffers: Buffers): MeshStandardNodeMaterial {
     const face = vertexIndex.mod(perQuad).div(6).toVar();
     const { along, across } = corner(vertexIndex.mod(6));
     const u = float(vertexIndex.div(perQuad)).add(along).div(quadsNode).toVar();
-    const segment = segmentOf(reads, entry.div(ENTRY.extrusions));
-    const way = wayOf(reads, segment.way, segment.tile);
-    const extrusion = extrusionOf(reads, way.section, uint(reads.sections.element(way.section).x), entry.mod(ENTRY.extrusions));
+    const segment = segmentOf(bindings, entry.div(ENTRY.extrusions));
+    const way = wayOf(bindings, segment.way, segment.tile);
+    const extrusion = extrusionOf(bindings, way.section, uint(bindings.sections.element(way.section).x), entry.mod(ENTRY.extrusions));
     If(face.add(1).lessThan(extrusion.points), () => {
       const pointAt = (i: Node<"uint">) => {
-        const four = reads.outlines.element(i.div(2)).toVar();
+        const four = bindings.outlines.element(i.div(2)).toVar();
         return select(i.mod(2).equal(0), four.xy, four.zw);
       };
       const start = extrusion.outline.add(face);
@@ -41,8 +41,8 @@ export function extrusionMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       const to = pointAt(start.add(1)).toVar();
       const point = select(across.greaterThan(0.5), to, from);
       const frame = frameAt(segment, u);
-      const anchor = sectionAt(reads, way.section, frame.sampled, uint(0), extrusion.at).anchor;
-      const shape = sample(reads, segment, way, frame, u, anchor.add(extrusion.offset).add(point.x));
+      const anchor = sectionAt(bindings, way.section, frame.sampled, uint(0), extrusion.boundary).anchor;
+      const shape = sample(bindings, segment, way, frame, u, anchor.add(extrusion.offset).add(point.x));
       position.assign(vec3(shape.at.x, shape.height.add(point.y.mul(dropOf(way, frame.s))).sub(camera.y), shape.at.y));
       const d = to.sub(from);
       const right = vec3(frame.right.x, 0, frame.right.y);

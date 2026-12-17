@@ -30,7 +30,7 @@ export interface SurfaceNodes {
 }
 
 export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeMaterial; nodes: SurfaceNodes } {
-  const reads = buffers.reads;
+  const bindings = buffers.render;
   const { camera, pixels, ortho } = buffers.uniforms;
   const a = varyingProperty("vec4", "roadA");
   const b = varyingProperty("vec4", "roadB");
@@ -51,15 +51,15 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
       const merged = strip.equal(MERGED).toVar();
       const { along, across } = corner(vertexIndex);
       const u = float(vertexIndex.div(6)).add(along).div(quadsNode).toVar();
-      const segment = segmentOf(reads, entry.div(ENTRY.strips));
-      const way = wayOf(reads, segment.way, segment.tile);
+      const segment = segmentOf(bindings, entry.div(ENTRY.strips));
+      const way = wayOf(bindings, segment.way, segment.tile);
       const frame = frameAt(segment, u);
-      const lay = sectionAt(reads, way.section, frame.sampled, select(merged, uint(0), strip));
+      const lay = sectionAt(bindings, way.section, frame.sampled, select(merged, uint(0), strip));
       const left = select(merged, lay.first, lay.left).toVar();
       const right = select(merged, lay.last, lay.right).toVar();
       If(merged, () => {
         // A ribbon at least RIBBON_PIXELS wide, so that a far road never breaks up.
-        const height = mix(ground(reads, frame.point).add(CLEARANCE), lagrange(segment.height, u), lagrange(segment.weight, u));
+        const height = mix(ground(bindings, frame.point).add(CLEARANCE), lagrange(segment.height, u), lagrange(segment.weight, u));
         const distance = max(vec3(frame.point.x, height.sub(camera.y), frame.point.y).length(), 0.5);
         const perMetre = select(ortho.equal(1), pixels, pixels.div(distance));
         const half = max(right.sub(left).mul(0.5), float(RIBBON_PIXELS).div(perMetre).mul(0.5));
@@ -68,7 +68,7 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
         right.assign(middle.add(half));
       });
       const t = mix(left, right, across).toVar();
-      const shape = sample(reads, segment, way, frame, u, t);
+      const shape = sample(bindings, segment, way, frame, u, t);
       const raise = select(merged, float(0), raiseOf(lay.kind).mul(dropOf(way, frame.s)));
       position.assign(vec3(shape.at.x, shape.height.add(raise).add(way.ring.mul(RING_LIFT)).sub(camera.y), shape.at.y));
       const kind = select(merged, uint(way.mergedKind), uint(lay.kind));
@@ -79,30 +79,30 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
       normal.assign(shape.normal);
     })
       .ElseIf(isDraw("plates"), () => {
-        const junction = junctionOf(reads, entry);
+        const junction = junctionOf(bindings, entry);
         const perArm = 3 * (1 + FILLET);
         const arm = vertexIndex.div(perArm).toVar();
         const within = vertexIndex.mod(perArm);
         const triangle = within.div(3);
         const k = within.mod(3);
         If(arm.lessThan(junction.arms), () => {
-          const fillet = filletOf(reads, junction, entry, arm);
+          const fillet = filletOf(bindings, junction, entry, arm);
           const k0 = float(triangle.sub(1)).div(FILLET);
           const k1 = float(triangle).div(FILLET);
           // Both kinds of triangle run centre, then the corner further round, then the nearer one: they face up.
           const rim = select(triangle.equal(0), select(k.equal(1), fillet.start, fillet.mouth), select(k.equal(1), fillet.at(k1), fillet.at(k0)));
           const point = select(k.equal(0), junction.centre, rim);
-          position.assign(vec3(point.x, junctionHeight(reads, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
+          position.assign(vec3(point.x, junctionHeight(bindings, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
         });
         c.assign(uvec4(STRIP_KINDS.plate, 0, 0, 0));
-        normal.assign(junctionNormal(reads, junction.mode, junction.plane, junction.centre));
+        normal.assign(junctionNormal(bindings, junction.mode, junction.plane, junction.centre));
       })
       .Else(() => {
-        const { gores } = reads;
+        const { gores } = bindings;
         const base = entry.mul(GORE.size).toVar();
         const head = gores.element(base.add(GORE.head)).toVar();
-        const tile = tileOf(reads, uint(head.z));
-        const junction = junctionOf(reads, tile.junctions.add(uint(head.x)));
+        const tile = tileOf(bindings, uint(head.z));
+        const junction = junctionOf(bindings, tile.junctions.add(uint(head.x)));
         const { along, across } = corner(vertexIndex);
         const pair = gores.element(base.add(GORE.pairs).add(vertexIndex.div(6)).add(uint(along))).toVar();
         const first = gores.element(base.add(GORE.pairs)).xy;
@@ -112,10 +112,10 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
         const point = mix(from, to, across);
         const width = to.sub(from).length();
         const direction = normalize(last.sub(first));
-        position.assign(vec3(point.x, junctionHeight(reads, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
+        position.assign(vec3(point.x, junctionHeight(bindings, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
         a.assign(vec4(point.sub(first.add(tile.origin)).dot(direction), across.mul(width), width, 0));
         c.assign(uvec4(STRIP_KINDS.gore, 0, 0, 0));
-        normal.assign(junctionNormal(reads, junction.mode, junction.plane, point));
+        normal.assign(junctionNormal(bindings, junction.mode, junction.plane, point));
       });
     return position;
   })();
@@ -130,7 +130,7 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
   /** The surface's colour, and in w how much of it is paint. */
   const paint = Fn(() => {
     const lane = stripCover({
-      styles: reads.styles,
+      styles: bindings.styles,
       kind,
       direction: select(flags.bitAnd(16).notEqual(0), float(1), float(-1)),
       s,

@@ -11,7 +11,7 @@ import { CLEARANCE, FLANK_REACH } from "../terrain.js";
 // its minimum width on screen. A second pass hands the counts to the draws.
 
 /** On-screen width below which a segment draws as one ribbon of its whole section, without markings. */
-export const MERGE_PIXELS = 24;
+const MERGE_PIXELS = 24;
 /** Narrowest a merged ribbon draws, so that thin far roads never break up. */
 export const RIBBON_PIXELS = 1.6;
 /** How far, in pixels, a tessellated curve may stray from its Bézier. */
@@ -22,7 +22,7 @@ const FLANK_PIXELS = 3;
 const EXTRUSION_PIXELS = 0.5;
 
 export function cullPass(buffers: Buffers): ComputeNode {
-  const reads = buffers.writes;
+  const bindings = buffers.compute;
   const lists = storage(buffers.lists, "uint", 0).setName("roadLists");
   const counts = storage(buffers.counts, "uint", 0).setName("roadCounts").toAtomic();
   const { camera, pixels, ortho, planes } = buffers.uniforms;
@@ -50,11 +50,11 @@ export function cullPass(buffers: Buffers): ComputeNode {
   return Fn(() => {
     const i = instanceIndex.toVar();
     If(i.lessThan(uint(segmentCount)), () => {
-      const tileSlot = uint(reads.segments.element(i.mul(SEGMENT.size).add(SEGMENT.weight)).w);
+      const tileSlot = uint(bindings.segments.element(i.mul(SEGMENT.size).add(SEGMENT.weight)).w);
       If(tileSlot.lessThan(uint(MAX_TILES)), () => {
-        const segment = segmentOf(reads, i);
+        const segment = segmentOf(bindings, i);
         If(segment.tile.shown.equal(1), () => {
-          const way = wayOf(reads, segment.way, segment.tile);
+          const way = wayOf(bindings, segment.way, segment.tile);
           const [p0, p1, p2, p3] = segment.points;
           const middle = p0.add(p1).add(p2).add(p3).mul(0.25).toVar();
           const radius = max(max(p0.sub(middle).length(), p1.sub(middle).length()), max(p2.sub(middle).length(), p3.sub(middle).length()))
@@ -63,7 +63,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
           const height = lagrange(segment.height, float(0.5))
             .mul(lagrange(segment.weight, float(0.5)))
             .add(
-              ground(reads, middle)
+              ground(bindings, middle)
                 .add(CLEARANCE)
                 .mul(float(1).sub(lagrange(segment.weight, float(0.5)))),
             );
@@ -93,11 +93,11 @@ export function cullPass(buffers: Buffers): ComputeNode {
                 put(strips, first.add(k), i.mul(ENTRY.strips).add(bit));
                 k.addAssign(1);
               });
-              const head = reads.sections.element(way.section).toVar();
+              const head = bindings.sections.element(way.section).toVar();
               const stripCount = uint(head.x).toVar();
               const eachShown = (body: (e: Node<"uint">) => void) =>
                 Loop({ start: uint(0), end: uint(head.z), type: "uint", condition: "<" }, ({ i: e }) => {
-                  If(extrusionOf(reads, way.section, stripCount, e).size.mul(ppm).greaterThanEqual(EXTRUSION_PIXELS), () => body(e));
+                  If(extrusionOf(bindings, way.section, stripCount, e).size.mul(ppm).greaterThanEqual(EXTRUSION_PIXELS), () => body(e));
                 });
               const shown = uint(0).toVar();
               eachShown(() => void shown.addAssign(1));
@@ -121,9 +121,9 @@ export function cullPass(buffers: Buffers): ComputeNode {
     })
       .ElseIf(i.lessThan(uint(segmentCount + junctionCount)), () => {
         const j = i.sub(uint(segmentCount)).toVar();
-        const tileSlot = uint(reads.junctions.element(j.mul(JUNCTION.size).add(JUNCTION.head)).w);
+        const tileSlot = uint(bindings.junctions.element(j.mul(JUNCTION.size).add(JUNCTION.head)).w);
         If(tileSlot.lessThan(uint(MAX_TILES)), () => {
-          const junction = junctionOf(reads, j);
+          const junction = junctionOf(bindings, j);
           If(junction.tile.shown.equal(1).and(junction.arms.greaterThan(0)), () => {
             const ppm = onScreen(
               vec3(junction.centre.x, junction.plane.x.sub(camera.y), junction.centre.y),
@@ -142,11 +142,11 @@ export function cullPass(buffers: Buffers): ComputeNode {
       })
       .ElseIf(i.lessThan(uint(segmentCount + junctionCount + goreCount)), () => {
         const g = i.sub(uint(segmentCount + junctionCount)).toVar();
-        const head = reads.gores.element(g.mul(GORE.size).add(GORE.head)).toVar();
+        const head = bindings.gores.element(g.mul(GORE.size).add(GORE.head)).toVar();
         const tileSlot = uint(head.z);
         If(tileSlot.lessThan(uint(MAX_TILES)), () => {
-          const tile = tileOf(reads, tileSlot);
-          const junction = junctionOf(reads, tile.junctions.add(uint(head.x)));
+          const tile = tileOf(bindings, tileSlot);
+          const junction = junctionOf(bindings, tile.junctions.add(uint(head.x)));
           If(tile.shown.equal(1), () => {
             const ppm = onScreen(vec3(junction.centre.x, junction.plane.x.sub(camera.y), junction.centre.y), junction.reach.mul(2).add(20));
             If(ppm.mul(3).greaterThanEqual(1), () => {

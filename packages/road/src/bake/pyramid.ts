@@ -7,7 +7,7 @@ import { FLANK_REACH } from "../terrain.js";
 // level `leaves`. Every level cuts ways at its own grid lines, which finer levels cut at too: where tiles of different
 // levels meet, both have a segment end at the same station, and so draw the same point.
 
-export const LEAF = 256;
+const LEAF = 256;
 /** Each level's geometric error is its tile size over this: what it may leave out or simplify. */
 const ERROR_SCALE = 512;
 

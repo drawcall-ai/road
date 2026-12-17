@@ -20,7 +20,7 @@ export interface View {
   ortho: boolean;
 }
 
-export interface Selection {
+export interface Refinement {
   draw: TileNode[];
   /** Tiles to load, most needed first. */
   want: TileNode[];
@@ -32,7 +32,7 @@ const ready = (node: TileNode): boolean => node.state === "resident";
 /** Whether `node` is as loaded as it will be for now: resident, failed for good, or crowded out until room frees up. */
 const settled = (node: TileNode): boolean => ready(node) || node.state === "failed" || node.state === "crowded";
 
-export function select(root: TileNode, view: View, terrain: Terrain, frame: number): Selection {
+export function refine(root: TileNode, view: View, terrain: Terrain, frame: number): Refinement {
   const draw: TileNode[] = [];
   const wanted: [TileNode, number][] = [];
   let complete = true;
@@ -62,6 +62,8 @@ export function select(root: TileNode, view: View, terrain: Terrain, frame: numb
       measure(child, terrain);
       return view.frustum.intersectsBox(child.box);
     });
+    // The view uses its children too, those still to draw included: no sibling's arrival evicts them.
+    for (const child of seen) child.used = frame;
     if (refine || ahead > MAX_ERROR) for (const child of seen) if (!settled(child)) want(child, Math.max(error, ahead));
     if (refine && seen.every(ready)) for (const child of seen) visit(child);
     else {

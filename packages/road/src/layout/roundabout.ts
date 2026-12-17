@@ -35,7 +35,7 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
     ],
     markings: [null, markings.edge, null],
     reference: 1,
-    extrusions: [{ outline: kerb, at: 1, color: 0x9a978f, roughness: 0.85 }],
+    extrusions: [{ outline: kerb, boundary: 1, color: 0x9a978f, roughness: 0.85 }],
   };
   const curve = PlanCurve.circle(junction.at, inner);
   const end = (): End => ({ junction, trim: 0, planar: FAR, blend: BLEND, marks: 0 });

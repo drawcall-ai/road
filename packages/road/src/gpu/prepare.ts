@@ -28,27 +28,27 @@ export const WORK_KIND = {
 
 /** The pass solving junction planes, over work items [first, first + count) as `buffers.uniforms.work` gives them. */
 export function planesPass(buffers: Buffers): ComputeNode {
-  const reads = buffers.writes;
+  const bindings = buffers.compute;
   const work = storage(buffers.work, "uvec4", 0).setName("roadWork").toReadOnly();
   const range = buffers.uniforms.work;
   return Fn(() => {
     If(instanceIndex.lessThan(uint(range.y)), () => {
       const item = work.element(uint(range.x).add(instanceIndex)).toVar();
       If(item.x.equal(WORK_KIND.wayPlanes), () => {
-        const way = wayOf(reads, item.y, tileOf(reads, item.z));
+        const way = wayOf(bindings, item.y, tileOf(bindings, item.z));
         for (const [end, slot] of [
           [way.start, WAY.startPlane],
           [way.end, WAY.endPlane],
         ] as const) {
           If(end.mode.notEqual(PLANE.none), () => {
-            reads.ways.element(item.y.mul(WAY.size).add(slot)).assign(vec4(planeOf(reads, end.centre, end.reach, end.mode, end.y), 0));
+            bindings.ways.element(item.y.mul(WAY.size).add(slot)).assign(vec4(planeOf(bindings, end.centre, end.reach, end.mode, end.y), 0));
           });
         }
       });
       If(item.x.equal(WORK_KIND.junctionPlane), () => {
-        const junction = junctionOf(reads, item.y);
-        const plane = planeOf(reads, junction.centre, junction.reach, junction.mode, junction.y);
-        reads.junctions.element(item.y.mul(JUNCTION.size).add(JUNCTION.solved)).assign(vec4(plane, junction.minPixels));
+        const junction = junctionOf(bindings, item.y);
+        const plane = planeOf(bindings, junction.centre, junction.reach, junction.mode, junction.y);
+        bindings.junctions.element(item.y.mul(JUNCTION.size).add(JUNCTION.solved)).assign(vec4(plane, junction.minPixels));
       });
     });
   })().computeKernel([64]);
@@ -56,7 +56,7 @@ export function planesPass(buffers: Buffers): ComputeNode {
 
 /** The pass placing and clearing `repeat`'s instances. */
 export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
-  const reads = buffers.writes;
+  const bindings = buffers.compute;
   const work = storage(buffers.work, "uvec4", 0).setName("roadWork").toReadOnly();
   const spans = storage(buffers.spans.attribute, "vec4", 0).setName("roadSpans").toReadOnly();
   const matrices = storage(repeat.instanceMatrix, "mat4", 0).setName("roadRepeatMatrices");
@@ -70,17 +70,17 @@ export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
         const head = spans.element(item.y.mul(SPAN.size).add(SPAN.head)).toVar();
         const place = spans.element(item.y.mul(SPAN.size).add(SPAN.place)).toVar();
         const look = spans.element(item.y.mul(SPAN.size).add(SPAN.look)).toVar();
-        const segment = segmentOf(reads, tileOf(reads, item.z).segments.add(uint(head.x)));
-        const way = wayOf(reads, segment.way, segment.tile);
+        const segment = segmentOf(bindings, tileOf(bindings, item.z).segments.add(uint(head.x)));
+        const way = wayOf(bindings, segment.way, segment.tile);
         const color = vec4(linearColor(look.z), 1);
         Loop({ start: uint(0), end: uint(head.w), type: "uint", condition: "<" }, ({ i }) => {
           const station = head.z.add(float(i).mul(place.x));
           const u = station.sub(segment.s0).div(segment.length).clamp(0, 1).toVar();
           const frame = frameAt(segment, u);
-          const offset = sectionAt(reads, way.section, frame.sampled, uint(0), place.y).anchor.add(place.z).toVar();
-          const spot = sample(reads, segment, way, frame, u, offset);
-          const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
-          const position = vec3(spot.at.x, spot.height.add(raise).sub(reads.camera.y), spot.at.y).add(shift);
+          const offset = sectionAt(bindings, way.section, frame.sampled, uint(0), place.y).anchor.add(place.z).toVar();
+          const spot = sample(bindings, segment, way, frame, u, offset);
+          const raise = raiseOf(kindAt(bindings, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
+          const position = vec3(spot.at.x, spot.height.add(raise).sub(bindings.camera.y), spot.at.y).add(shift);
           const tangent = vec3(frame.tangent.x, 0, frame.tangent.y);
           const upright = look.y.equal(1);
           const up = select(upright, vec3(0, 1, 0), spot.normal).toVar();

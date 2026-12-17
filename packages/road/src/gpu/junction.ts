@@ -2,7 +2,7 @@ import { float, normalize, select, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
 import { JUNCTION, PLANE } from "../format.js";
-import { ground, type Junction, type Reads } from "./records.js";
+import { ground, type Junction, type Bindings } from "./records.js";
 
 // A junction's surface in TSL, as alignment/alignment.ts specifies it: a level plane, a plane tilted through the
 // terrain around it, or the ground itself; and the rim of an intersection's plate.
@@ -13,8 +13,8 @@ type V3 = Node<"vec3">;
 type U = Node<"uint">;
 
 /** The plane of a junction around `centre`: level at `y`, or through the terrain with its mean slope (y gx gz), as `planeOf` makes it. */
-export function planeOf(reads: Reads, centre: V2, reach: F, mode: F, y: F): V3 {
-  const at = (dx: F | number, dz: F | number) => ground(reads, centre.add(vec2(dx, dz)));
+export function planeOf(bindings: Bindings, centre: V2, reach: F, mode: F, y: F): V3 {
+  const at = (dx: F | number, dz: F | number) => ground(bindings, centre.add(vec2(dx, dz)));
   const tilted = vec3(
     at(0, 0).add(CLEARANCE),
     at(reach, 0).sub(at(reach.negate(), 0)).div(reach.mul(2)),
@@ -24,16 +24,16 @@ export function planeOf(reads: Reads, centre: V2, reach: F, mode: F, y: F): V3 {
 }
 
 /** The height of a junction's surface at `point`, as `junctionHeight`: its plane (y gx gz around `centre`), or the ground. */
-export const junctionHeight = (reads: Reads, mode: F, plane: V3, centre: V2, point: V2): F =>
+export const junctionHeight = (bindings: Bindings, mode: F, plane: V3, centre: V2, point: V2): F =>
   select(
     mode.equal(PLANE.ground),
-    ground(reads, point).add(CLEARANCE),
+    ground(bindings, point).add(CLEARANCE),
     plane.x.add(plane.y.mul(point.x.sub(centre.x))).add(plane.z.mul(point.y.sub(centre.y))),
   );
 
 /** The normal of a junction's surface at `point`, as `junctionNormal`. */
-export function junctionNormal(reads: Reads, mode: F, plane: V3, point: V2): V3 {
-  const at = (dx: number, dz: number) => ground(reads, point.add(vec2(dx, dz)));
+export function junctionNormal(bindings: Bindings, mode: F, plane: V3, point: V2): V3 {
+  const at = (dx: number, dz: number) => ground(bindings, point.add(vec2(dx, dz)));
   const slope = select(mode.equal(PLANE.ground), vec2(at(1, 0).sub(at(-1, 0)), at(0, 1).sub(at(0, -1))).mul(0.5), plane.yz);
   return normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
 }
@@ -44,11 +44,11 @@ export const rightOf = (tangent: V2): V2 => vec2(tangent.y.negate(), tangent.x);
  * The rim of a junction's plate past arm `arm`: from its right corner round to the next arm's left corner, on a
  * quadratic through where their edges meet, and the arm's left corner, which closes its mouth.
  */
-export function filletOf(reads: Reads, junction: Junction, index: U, arm: U) {
+export function filletOf(bindings: Bindings, junction: Junction, index: U, arm: U) {
   const armOf = (i: U) => {
     const base = index.mul(JUNCTION.size).add(JUNCTION.arms).add(i.mul(2));
-    const p = reads.junctions.element(base).toVar();
-    const q = reads.junctions.element(base.add(1)).toVar();
+    const p = bindings.junctions.element(base).toVar();
+    const q = bindings.junctions.element(base.add(1)).toVar();
     return { at: p.xy.add(junction.tile.origin), away: p.zw, right: q.x, left: q.y };
   };
   const here = armOf(arm);

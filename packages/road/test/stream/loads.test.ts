@@ -4,9 +4,9 @@ import { bake } from "../../src/bake/index.js";
 import { byKind, type IndexFile } from "../../src/format.js";
 import { RoadIndex } from "../../src/loader/road-index.js";
 import { Loads } from "../../src/stream/loads.js";
-import { select } from "../../src/stream/select.js";
+import { refine } from "../../src/stream/refine.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
-import type { Resident } from "../../src/gpu/tiles.js";
+import type { Resident, Shortage } from "../../src/gpu/tiles.js";
 import { flatTerrain } from "../../src/index.js";
 import { town } from "../fixtures/town.js";
 
@@ -18,8 +18,8 @@ function store(room: number) {
   const held = new Set<Resident>();
   return {
     held,
-    add(_: Uint8Array, origin: readonly [number, number], box: Resident["box"]): Resident | null {
-      if (held.size >= room) return null;
+    add(_: Uint8Array, origin: readonly [number, number], box: Resident["box"]): Resident | Shortage {
+      if (held.size >= room) return "room";
       const resident: Resident = { slot: held.size, origin, ranges: byKind(() => [0, 0] as const), blocks: [], instances: [], box };
       held.add(resident);
       return resident;
@@ -39,11 +39,11 @@ function view(centre: [number, number], reach: number) {
 /** Run frames of `view` until nothing more arrives, as a Roads does. */
 async function settle(root: TileNode, loads: Loads, at: ReturnType<typeof view>, from: number) {
   for (let frame = from; frame < from + 200; frame++) {
-    const selection = select(root, at, flatTerrain, frame);
-    loads.upload(selection.want, frame);
-    loads.fetch(selection.want);
+    const refinement = refine(root, at, flatTerrain, frame);
+    loads.upload(refinement.want, frame);
+    loads.fetch(refinement.want);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    if (selection.complete && !loads.busy) return selection;
+    if (refinement.complete && !loads.busy) return refinement;
   }
   throw new Error("the view never settled");
 }
@@ -60,12 +60,12 @@ it("draws the parent of a tile that fails to load, settles, and reports the fail
   const errors: Error[] = [];
   const loads = new Loads(index, store(Infinity), (error) => errors.push(error));
   const size = file.grid.size;
-  const selection = await settle(root, loads, view([file.grid.x + size / 2, file.grid.z + size / 2], size), 0);
+  const refinement = await settle(root, loads, view([file.grid.x + size / 2, file.grid.z + size / 2], size), 0);
   expect(errors.map((error) => error.message)).toEqual(["offline"]);
   expect(loads.error?.message).toBe("offline");
-  expect(selection.draw.some((node) => node.name === failing)).toBe(false);
+  expect(refinement.draw.some((node) => node.name === failing)).toBe(false);
   const parent = `tile-${leaf[0] - 1}-${leaf[1] >> 1}-${leaf[2] >> 1}.bin`;
-  expect(selection.draw.some((node) => node.name === parent)).toBe(true);
+  expect(refinement.draw.some((node) => node.name === parent)).toBe(true);
 });
 
 it("makes room from the tiles used longest ago, never from those the view wants", async () => {
@@ -96,11 +96,52 @@ it("draws coarser tiles while the tiles a view needs do not fit, and warns once"
   const loads = new Loads(index, store(3), (error) => errors.push(error));
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   try {
-    const selection = await settle(root, loads, view([0, 0], 300), 0);
-    expect(selection.draw.length).toBeGreaterThan(0);
+    const refinement = await settle(root, loads, view([0, 0], 300), 0);
+    expect(refinement.draw.length).toBeGreaterThan(0);
     expect(warn).toHaveBeenCalledTimes(1);
   } finally {
     warn.mockRestore();
   }
   expect(errors).toEqual([]);
+});
+
+it("frees one tile holding repeat blocks for each arrival short of blocks, and no other", async () => {
+  const root = tileTree(file);
+  // The finest tiles each place repeats in a block of their own, and the store holds a handful of blocks.
+  const leaves = new Set(file.tiles.filter(([level]) => level === file.grid.leaves).map(([level, x, z]) => outputs[`tile-${level}-${x}-${z}.bin`]));
+  const held = new Set<Resident>();
+  let blocks = 6;
+  let removed = 0;
+  const removals: number[] = [];
+  const room = {
+    add(data: Uint8Array, origin: readonly [number, number], box: Resident["box"]): Resident | Shortage {
+      const leaf = leaves.has(data);
+      if (leaf && blocks === 0) return "blocks";
+      if (leaf) blocks--;
+      const resident: Resident = { slot: held.size, origin, ranges: byKind(() => [0, 0] as const), blocks: leaf ? [0] : [], instances: [], box };
+      held.add(resident);
+      removals.push(removed);
+      removed = 0;
+      return resident;
+    },
+    remove(resident: Resident) {
+      held.delete(resident);
+      blocks += resident.blocks.length;
+      removed++;
+    },
+  };
+  const index = new RoadIndex(file, async (name) => outputs[name] ?? new Uint8Array());
+  const loads = new Loads(index, room, (error) => {
+    throw error;
+  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  try {
+    await settle(root, loads, view([0, 0], 300), 0);
+    removals.length = 0;
+    await settle(root, loads, view([0, 900], 300), 1000);
+  } finally {
+    warn.mockRestore();
+  }
+  expect(removals.some((count) => count === 1)).toBe(true);
+  expect(removals.every((count) => count <= 1)).toBe(true);
 });

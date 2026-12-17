@@ -4,7 +4,7 @@ import type { IndexFile } from "../format.js";
 import { GORE, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, SEGMENT, SPAN, WAY } from "../format.js";
 import type { Terrain } from "../terrain.js";
 import { Pool } from "./pool.js";
-import { TILE_STRIDE, type Reads } from "./records.js";
+import { TILE_STRIDE, type Bindings } from "./records.js";
 
 // Everything a Roads keeps on the GPU, allocated once at its creation and sized from its index for a mid-range phone:
 // pools that tiles take ranges of, the tile table, the shared tables, the lists the cull pass fills, the indirect
@@ -91,9 +91,9 @@ export class Buffers {
     work: uniform(new Vector4()),
   };
   /** The pools as render pipelines read them. */
-  readonly reads: Reads;
+  readonly render: Bindings;
   /** The same as compute pipelines read and write them: one binding per buffer, writable. */
-  readonly writes: Reads;
+  readonly compute: Bindings;
 
   constructor(index: IndexFile, terrain: Terrain) {
     const { most } = index;
@@ -128,11 +128,11 @@ export class Buffers {
     }
     this.lists = new StorageBufferAttribute(new Uint32Array(this.capacities.reduce((sum, c) => sum + c, 0)), 1);
     this.args = new IndirectStorageBufferAttribute(new Uint32Array(DRAWS.flatMap((draw) => [verticesOf(draw), 0, 0, 0])), 1);
-    this.reads = this.readsOf(terrain, true);
-    this.writes = this.readsOf(terrain, false);
+    this.render = this.bindingsOf(terrain, true);
+    this.compute = this.bindingsOf(terrain, false);
   }
 
-  private readsOf(terrain: Terrain, readOnly: boolean): Reads {
+  private bindingsOf(terrain: Terrain, readOnly: boolean): Bindings {
     const node = (attribute: StorageBufferAttribute, name: string) => {
       const storageNode = storage(attribute, "vec4", 0).setName(name);
       return readOnly ? storageNode.toReadOnly() : storageNode;

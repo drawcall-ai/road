@@ -55,12 +55,6 @@ export class PlanCurve {
     return headingOn(piece, s - piece.s0);
   }
 
-  curvature(s: number): number {
-    const piece = this.at(s);
-    const d = Math.min(Math.max(s - piece.s0, 0), piece.length);
-    return piece.k0 + ((piece.k1 - piece.k0) * d) / piece.length;
-  }
-
   private at(s: number): Piece {
     let low = 0;
     let high = this.pieces.length - 1;

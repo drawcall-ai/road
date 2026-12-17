@@ -22,7 +22,7 @@ const SINK = 0.5;
 const PART = { fill: 0, cut: 1, edge: 2, underside: 3 } as const;
 
 export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
-  const reads = buffers.reads;
+  const bindings = buffers.render;
   const { camera } = buffers.uniforms;
   const normal = varyingProperty("vec3", "roadFlankNormal");
   const part = varyingProperty("uint", "roadFlankPart");
@@ -34,15 +34,15 @@ export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
     part.assign(uint(PART.fill));
     const entry = entryNode(buffers);
     If(isDraw("skirts"), () => {
-      const junction = junctionOf(reads, entry);
+      const junction = junctionOf(bindings, entry);
       const per = FILLET * 6;
       const arm = vertexIndex.div(per).toVar();
       const { along, across } = corner(vertexIndex.mod(6));
       If(arm.lessThan(junction.arms), () => {
-        const fillet = filletOf(reads, junction, entry, arm);
+        const fillet = filletOf(bindings, junction, entry, arm);
         const point = fillet.at(float(vertexIndex.mod(per).div(6)).add(along).div(FILLET)).toVar();
-        const top = junctionHeight(reads, junction.mode, junction.plane, junction.centre, point);
-        const bottom = ground(reads, point).sub(SINK * 2);
+        const top = junctionHeight(bindings, junction.mode, junction.plane, junction.centre, point);
+        const bottom = ground(bindings, point).sub(SINK * 2);
         position.assign(vec3(point.x, mix(top, bottom, across).sub(camera.y), point.y));
         const outward = normalize(point.sub(junction.centre));
         normal.assign(vec3(outward.x, 0, outward.y));
@@ -54,19 +54,19 @@ export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       const { along, across } = corner(within.mod(6));
       const row = within.div(6).add(uint(across)).toVar();
       const u = float(vertexIndex.div(12)).add(along).div(quadsNode).toVar();
-      const segment = segmentOf(reads, entry.div(ENTRY.flanks));
-      const way = wayOf(reads, segment.way, segment.tile);
+      const segment = segmentOf(bindings, entry.div(ENTRY.flanks));
+      const way = wayOf(bindings, segment.way, segment.tile);
       const frame = frameAt(segment, u);
-      const lay = sectionAt(reads, way.section, frame.sampled, uint(0));
+      const lay = sectionAt(bindings, way.section, frame.sampled, uint(0));
       const edge = select(right, lay.last, lay.first);
-      const shape = sample(reads, segment, way, frame, u, edge);
+      const shape = sample(bindings, segment, way, frame, u, edge);
       const top = shape.height.add(raiseOf(select(right, lay.lastKind, lay.firstKind)).mul(dropOf(way, frame.s))).toVar();
       const out = frame.right.mul(outward).toVar();
-      const above = top.sub(ground(reads, shape.at.add(out.mul(1.5)))).toVar();
+      const above = top.sub(ground(bindings, shape.at.add(out.mul(1.5)))).toVar();
       const deck = above.greaterThan(DECK_ABOVE).toVar();
       const run = clamp(abs(above).mul(SLOPE), 1, FLANK_REACH);
       const foot = shape.at.add(out.mul(run)).toVar();
-      const footY = ground(reads, foot).sub(SINK).toVar();
+      const footY = ground(bindings, foot).sub(SINK).toVar();
       const deckY = top.sub(DECK_DEPTH);
       const point = select(row.equal(0), shape.at, select(deck, select(row.equal(1), shape.at, frame.point), foot));
       const y = select(row.equal(0), top, select(deck, deckY, footY));

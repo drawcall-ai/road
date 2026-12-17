@@ -26,13 +26,17 @@ export interface Resident {
 /** Work items one pass runs, as uvec4s. */
 type Items = number[];
 
+/** What a tile could not get: a slot or pool records (room), or a repeat's block for its instances. */
+export type Shortage = "room" | "blocks";
+
 export class TileStore {
   private readonly freeSlots = Array.from({ length: MAX_TILES }, (_, i) => MAX_TILES - 1 - i);
   private readonly freeBlocks: number[][];
-  /** Blocks given back this frame, free from the next: their clear must run before anything is placed in them. */
-  private readonly quarantined: number[][];
   private readonly planes: Items[] = [];
-  private readonly placements: Items[][] = [];
+  /** Per repeat, what removed tiles leave to clear: run before any placement, so that a freed block takes new instances at once. */
+  private readonly clears: Items[];
+  /** Per resident placing instances, its placements still to run, per repeat. */
+  private readonly placements = new Map<Resident, Items[]>();
   private readonly placing = new Set<Resident>();
   /** Where the repeats' instances are placed from: near the camera, so that f32 matrices stay precise. */
   readonly origin = new Vector3();
@@ -42,12 +46,14 @@ export class TileStore {
     private readonly repeats: readonly RoadRepeat[],
   ) {
     this.freeBlocks = repeats.map((repeat) => Array.from({ length: repeat.clusters.length }, (_, i) => repeat.clusters.length - 1 - i));
-    this.quarantined = repeats.map(() => []);
+    this.clears = repeats.map(() => []);
     this.buffers.tiles.array.fill(0);
+    // No tile owns a record yet: the cull pass skips them all.
+    for (const kind of ["segments", "junctions", "gores"] as const) this.stampAll(kind, 0, this.buffers[kind].capacity, NO_TILE);
   }
 
-  /** Copy `bytes`, a tile file, into the pools; null when the table or a pool lacks room, which leaves nothing taken. */
-  add(file: Uint8Array, origin: readonly [number, number], box: Box3): Resident | null {
+  /** Copy `file`, a tile's bytes, into the pools; what it lacks if the table, a pool or a repeat's blocks lack room, taking nothing then. */
+  add(file: Uint8Array, origin: readonly [number, number], box: Box3): Resident | Shortage {
     // Regions are read as f32 in place, which needs 4-byte alignment.
     const bytes = file.byteOffset % 4 === 0 ? file : file.slice();
     const words = new Uint32Array(bytes.buffer, bytes.byteOffset, HEADER.words);
@@ -60,7 +66,7 @@ export class TileStore {
     });
     const counts = byKind((kind) => words[HEADER[kind]] ?? 0);
     const slot = this.freeSlots.pop();
-    if (slot === undefined) return null;
+    if (slot === undefined) return "room";
     const starts = byKind((kind) => this.pool(kind).take(counts[kind]));
     const blocks = totals.map((total, r) => (total > 0 ? (this.freeBlocks[r]?.pop() ?? null) : null));
     const placesAll = totals.every((total, r) => total === 0 || blocks[r] !== null);
@@ -71,7 +77,7 @@ export class TileStore {
       }
       blocks.forEach((block, r) => block !== null && this.freeBlocks[r]?.push(block));
       this.freeSlots.push(slot);
-      return null;
+      return placesAll ? "room" : "blocks";
     }
     const ranges = byKind((kind): readonly [number, number] => [starts[kind] ?? 0, counts[kind]]);
     const resident: Resident = { slot, origin, ranges, blocks, instances: totals, box };
@@ -120,26 +126,25 @@ export class TileStore {
       repeat.dispatchEvent({ type: "clusterschange" });
       this.placing.add(resident);
     });
-    this.placements.push(work);
+    this.placements.set(resident, work);
   }
 
-  /** Free what `resident` took; its repeats' blocks are cleared and free again from the next frame. */
+  /** Free what `resident` took; its repeats' blocks are cleared before anything is placed in them again. */
   remove(resident: Resident): void {
     this.stamp(resident, NO_TILE);
     for (const kind of KINDS) this.pool(kind).give(...resident.ranges[kind]);
     this.buffers.tiles.array.fill(0, resident.slot * TILE_STRIDE * 4, (resident.slot + 1) * TILE_STRIDE * 4);
     this.freeSlots.push(resident.slot);
-    const work = this.repeats.map((): Items => []);
     resident.blocks.forEach((block, r) => {
       const repeat = this.repeats[r];
       if (block === null || !repeat) return;
-      work[r]?.push(WORK_KIND.live, block, 0, 0, WORK_KIND.clear, block * repeat.blockSize, repeat.blockSize, 0);
-      this.quarantined[r]?.push(block);
+      this.clears[r]?.push(WORK_KIND.live, block, 0, 0, WORK_KIND.clear, block * repeat.blockSize, repeat.blockSize, 0);
+      this.freeBlocks[r]?.push(block);
       repeat.clusters[block]?.boundingBox.makeEmpty();
       repeat.dispatchEvent({ type: "clusterschange" });
     });
     this.placing.delete(resident);
-    this.placements.push(work);
+    this.placements.delete(resident);
   }
 
   /** Mark whether `resident` is shown this frame, and where its origin lies from the camera at `camera` (x, z). */
@@ -157,43 +162,43 @@ export class TileStore {
   }
 
   /**
-   * This frame's work: the work list written, the range of the planes pass and of each repeat's pass. Quarantined
-   * blocks become free.
+   * This frame's work, written to the work list: the range of the planes pass, and per repeat the range clearing what
+   * left and then the range placing what arrived, each run by the repeat's passes in that order.
    */
-  takeWork(): { planes: [number, number]; repeats: [number, number][] } {
+  takeWork(): { planes: [number, number]; repeats: { clears: [number, number]; placements: [number, number] }[] } {
     const list = this.buffers.work.array;
     const capacity = list.length / 4;
     let at = 0;
-    const append = (items: Items) => {
+    const append = (items: Items): [number, number] => {
+      const first = at;
+      if (at + items.length / 4 > capacity) throw new Error("Roads: more arrived in a frame than its work list holds");
       list.set(items, at * 4);
       at += items.length / 4;
-    };
-    const planes = this.planes.splice(0).flat();
-    if (planes.length / 4 > capacity) throw new Error("Roads: more junctions arrived in a frame than its work list holds");
-    append(planes);
-    const planeRange: [number, number] = [0, at];
-    const perRepeat = this.repeats.map((_, r) => this.placements.flatMap((work) => work[r] ?? []));
-    this.placements.length = 0;
-    const repeats = perRepeat.map((items): [number, number] => {
-      const first = at;
-      if (at + items.length / 4 > capacity) throw new Error("Roads: more repeats arrived in a frame than its work list holds");
-      append(items);
       return [first, at - first];
-    });
+    };
+    const planes = append(this.planes.splice(0).flat());
+    const placements = [...this.placements.values()];
+    this.placements.clear();
+    const repeats = this.repeats.map((_, r) => ({
+      clears: append(this.clears[r]?.splice(0) ?? []),
+      placements: append(placements.flatMap((work) => work[r] ?? [])),
+    }));
     if (at > 0) {
       this.buffers.work.clearUpdateRanges();
       this.buffers.work.addUpdateRange(0, at * 4);
       this.buffers.work.needsUpdate = true;
     }
-    this.quarantined.forEach((blocks, r) => this.freeBlocks[r]?.push(...blocks.splice(0)));
-    return { planes: planeRange, repeats };
+    return { planes, repeats };
   }
 
   private stamp(resident: Resident, value: number): void {
-    const { segments, junctions, gores } = resident.ranges;
-    this.buffers.segments.stamp(...segments, SEGMENT.weight * 4 + 3, value);
-    this.buffers.junctions.stamp(...junctions, JUNCTION.head * 4 + 3, value);
-    this.buffers.gores.stamp(...gores, GORE.head * 4 + 2, value);
+    for (const kind of ["segments", "junctions", "gores"] as const) this.stampAll(kind, ...resident.ranges[kind], value);
+  }
+
+  /** Stamp `value` as the owning tile slot of `kind`'s records [start, start + records). */
+  private stampAll(kind: "segments" | "junctions" | "gores", start: number, records: number, value: number): void {
+    const at = { segments: SEGMENT.weight * 4 + 3, junctions: JUNCTION.head * 4 + 3, gores: GORE.head * 4 + 2 }[kind];
+    this.buffers[kind].stamp(start, records, at, value);
   }
 
   private pool(kind: Kind): Pool {

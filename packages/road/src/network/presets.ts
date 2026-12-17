@@ -41,8 +41,8 @@ export function street({ lanes = 1, sidewalk = 2.5, cycle = 0, lamps = 30 }: Str
   if (sidewalk > 0) {
     extrusions.push(kerb(1, 1), kerb(strips.length - 1, -1));
     if (lamps > 0) {
-      repeats.push({ name: "lamp", spacing: lamps, at: 1, offset: -0.5, extent: 6, turn: Math.PI });
-      repeats.push({ name: "lamp", spacing: lamps, phase: lamps / 2, at: strips.length - 1, offset: 0.5, extent: 6 });
+      repeats.push({ name: "lamp", spacing: lamps, boundary: 1, offset: -0.5, extent: 6, turn: Math.PI });
+      repeats.push({ name: "lamp", spacing: lamps, phase: lamps / 2, boundary: strips.length - 1, offset: 0.5, extent: 6 });
     }
   }
   return { strips, markings: marks, extrusions, repeats, speed: 50, maxCant: 0.025 };
@@ -94,8 +94,8 @@ export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): 
     reference: median + 0.5,
     extrusions: [barrier(median + 0.5)],
     repeats: [
-      { name: "post", spacing: 50, at: 0, offset: -0.5, extent: 1, turn: Math.PI },
-      { name: "post", spacing: 50, at: strips.length, offset: 0.5, extent: 1 },
+      { name: "post", spacing: 50, boundary: 0, offset: -0.5, extent: 1, turn: Math.PI },
+      { name: "post", spacing: 50, boundary: strips.length, offset: 0.5, extent: 1 },
     ],
     speed: 120,
     maxCant: 0.06,
@@ -138,38 +138,38 @@ export function track({ tracks = 1, electrified = true }: TrackOptions = {}): Se
   for (let i = 0; i < tracks; i++) {
     const centre = i + 0.5;
     extrusions.push(rail(centre, -0.75), rail(centre, 0.75));
-    repeats.push({ name: "sleeper", spacing: 0.6, at: centre, extent: 1.4, upright: false });
+    repeats.push({ name: "sleeper", spacing: 0.6, boundary: centre, extent: 1.4, upright: false });
   }
   if (electrified) {
-    repeats.push({ name: "mast", spacing: 60, at: 0.5, offset: -2.6, extent: 8, turn: Math.PI });
-    if (tracks > 1) repeats.push({ name: "mast", spacing: 60, at: tracks - 0.5, offset: 2.6, extent: 8 });
+    repeats.push({ name: "mast", spacing: 60, boundary: 0.5, offset: -2.6, extent: 8, turn: Math.PI });
+    if (tracks > 1) repeats.push({ name: "mast", spacing: 60, boundary: tracks - 0.5, offset: 2.6, extent: 8 });
   }
   return { strips, extrusions, repeats, speed: 160, maxCant: 0.1 };
 }
 
-/** A kerb along boundary `at`, facing the lane on its `side` side: -1 when the lane lies to its left. */
-function kerb(at: number, side: -1 | 1): Extrusion {
+/** A kerb along `boundary`, facing the lane on its `side` side: -1 when the lane lies to its left. */
+function kerb(boundary: number, side: -1 | 1): Extrusion {
   const outline: Point[] = [
     [0, 0],
     [0, 0.14],
     [0.18, 0.14],
   ];
-  return { outline: side < 0 ? outline : mirror(outline), at, color: 0x9a978f, roughness: 0.85 };
+  return { outline: side < 0 ? outline : mirror(outline), boundary, color: 0x9a978f, roughness: 0.85 };
 }
 
-/** A steel rail sitting on the sleepers, `offset` metres right of boundary `at`. */
-function rail(at: number, offset: number): Extrusion {
+/** A steel rail sitting on the sleepers, `offset` metres right of `boundary`. */
+function rail(boundary: number, offset: number): Extrusion {
   const outline: Point[] = [
     [-0.04, 0.08],
     [-0.04, 0.25],
     [0.04, 0.25],
     [0.04, 0.08],
   ];
-  return { outline, at, offset, color: 0x8d8a86, roughness: 0.35, metalness: 1 };
+  return { outline, boundary, offset, color: 0x8d8a86, roughness: 0.35, metalness: 1 };
 }
 
-/** A double-sided steel crash barrier on its post line along boundary `at`. */
-function barrier(at: number): Extrusion {
+/** A double-sided steel crash barrier on its post line along `boundary`. */
+function barrier(boundary: number): Extrusion {
   const outline: Point[] = [
     [-0.18, 0],
     [-0.18, 0.75],
@@ -178,7 +178,7 @@ function barrier(at: number): Extrusion {
     [0.18, 0.75],
     [0.18, 0],
   ];
-  return { outline, at, color: 0xa9adb0, roughness: 0.45, metalness: 0.9 };
+  return { outline, boundary, color: 0xa9adb0, roughness: 0.45, metalness: 0.9 };
 }
 
 /** `outline` mirrored across, its points reversed so that its faces still face out. */

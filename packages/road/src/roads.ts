@@ -25,7 +25,7 @@ import { surfaceMaterial, type SurfaceNodes } from "./gpu/surface.js";
 import { flankMaterial } from "./gpu/flank.js";
 import { extrusionMaterial } from "./gpu/extrusion.js";
 import { tileTree, type TileNode } from "./stream/tree.js";
-import { select } from "./stream/select.js";
+import { refine } from "./stream/refine.js";
 import { Loads } from "./stream/loads.js";
 import { LoadingItem } from "./stream/item.js";
 
@@ -158,13 +158,13 @@ export class Roads extends Object3D {
     const pixels = ((camera.projectionMatrix.elements[5] ?? 1) * drawingHeight(renderer) * Roads.quality) / 2;
     const ortho = "isOrthographicCamera" in camera && camera.isOrthographicCamera === true;
     const view = { eye, ahead: ahead.copy(eye).addScaledVector(this.velocity, LOOKAHEAD), frustum, pixels, ortho };
-    const selection = select(this.root, view, this.terrain, this.frame);
-    this.loads.upload(selection.want, this.frame);
-    this.loads.fetch(selection.want);
+    const refinement = refine(this.root, view, this.terrain, this.frame);
+    this.loads.upload(refinement.want, this.frame);
+    this.loads.fetch(refinement.want);
     if (this.store.origin.distanceTo(flat.set(eye.x, 0, eye.z)) > REBASE)
       this.store.rebase(flat.set(Math.round(eye.x / 100) * 100, 0, Math.round(eye.z / 100) * 100));
 
-    const shown = new Set(selection.draw);
+    const shown = new Set(refinement.draw);
     for (const node of this.loads.residents) if (node.resident) this.store.show(node.resident, shown.has(node), [eye.x, eye.z]);
     this.store.commit();
     const { uniforms } = this.buffers;
@@ -176,11 +176,13 @@ export class Roads extends Object3D {
 
     const work = this.store.takeWork();
     this.run(this.passes.planes, work.planes);
-    work.repeats.forEach((range, r) => {
+    work.repeats.forEach(({ clears, placements }, r) => {
       const place = this.passes.place[r];
       const live = this.passes.live[r];
-      if (place) this.run(place, range);
-      if (live) this.run(live, range);
+      for (const range of [clears, placements]) {
+        if (place) this.run(place, range);
+        if (live) this.run(live, range);
+      }
     });
     const { segments, junctions, gores } = this.buffers;
     renderer.compute(this.passes.cull, segments.capacity + junctions.capacity + gores.capacity);
@@ -188,7 +190,7 @@ export class Roads extends Object3D {
 
     this.anchor.position.copy(eye);
     this.anchor.updateMatrixWorld();
-    this.item.hold(!selection.complete || this.loads.busy);
+    this.item.hold(!refinement.complete || this.loads.busy);
   }
 
   /** Free its GPU buffers, materials and meshes, its repeats' instances among them. */

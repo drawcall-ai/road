@@ -4,7 +4,7 @@ import { CLEARANCE } from "../terrain.js";
 import { PLANE } from "../format.js";
 import { RAISE, STRIP_KINDS } from "../alignment/section.js";
 import { MARKS } from "../layout/laid.js";
-import { ground, stripOf, styleOf, type Reads, type Segment, type Way } from "./records.js";
+import { ground, stripOf, styleOf, type Bindings, type Segment, type Way } from "./records.js";
 import { junctionHeight, junctionNormal, rightOf } from "./junction.js";
 
 // The CPU specification of alignment/alignment.ts, written again in TSL, its functions named alike: a segment's
@@ -54,9 +54,9 @@ export function frameAt(segment: Segment, u: F) {
 export type Frame = ReturnType<typeof frameAt>;
 
 /** The height of the way's own profile at the curve, at `u`: the terrain, the absolute profile, or a blend. */
-function reference(reads: Reads, segment: Segment, u: F): F {
+function reference(bindings: Bindings, segment: Segment, u: F): F {
   const { point } = bezier(segment.points, u);
-  const terrain = ground(reads, point).add(CLEARANCE);
+  const terrain = ground(bindings, point).add(CLEARANCE);
   return mix(terrain, lagrange(segment.height, u), lagrange(segment.weight, u));
 }
 
@@ -65,20 +65,23 @@ const endWeight = (end: End, distance: F): F =>
   select(end.mode.notEqual(PLANE.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
 
 /** The surface at `offset` from the curve at the frame's `u`, as `Alignment.sample`: point, height and normal, before raised strips. */
-export function sample(reads: Reads, segment: Segment, way: Way, frame: Frame, u: F, offset: F) {
+export function sample(bindings: Bindings, segment: Segment, way: Way, frame: Frame, u: F, offset: F) {
   const { point, tangent, right, s } = frame;
   const step = float(1).div(segment.length);
   const before = u.sub(step).max(0);
   const after = u.add(step).min(1);
-  const grade = reference(reads, segment, after)
-    .sub(reference(reads, segment, before))
+  const grade = reference(bindings, segment, after)
+    .sub(reference(bindings, segment, before))
     .div(after.sub(before).mul(segment.length));
   const cant = lagrange(segment.cant, u);
   const at = point.add(right.mul(offset)).toVar();
-  const own = reference(reads, segment, u).add(cant.mul(offset));
+  const own = reference(bindings, segment, u).add(cant.mul(offset));
   const wStart = endWeight(way.start, s).toVar();
   const wEnd = endWeight(way.end, way.length.sub(s)).toVar();
-  const meet = (end: End) => ({ height: junctionHeight(reads, end.mode, end.plane, end.centre, at), normal: junctionNormal(reads, end.mode, end.plane, at) });
+  const meet = (end: End) => ({
+    height: junctionHeight(bindings, end.mode, end.plane, end.centre, at),
+    normal: junctionNormal(bindings, end.mode, end.plane, at),
+  });
   const [start, finish] = [meet(way.start), meet(way.end)];
   const height = mix(mix(own, start.height, wStart), finish.height, wEnd);
   const ownNormal = normalize(vec3(right.x.mul(cant).add(tangent.x.mul(grade)).negate(), 1, right.y.mul(cant).add(tangent.y.mul(grade)).negate()));
@@ -102,8 +105,8 @@ export const raiseOf = (kind: F): F =>
  * section's outer edges and the kinds of the outermost strips present, and boundary `at` (fractional, as
  * `Section.reference`).
  */
-export function sectionAt(reads: Reads, section: U, s: F, strip: U, at: F = float(0)) {
-  const head = reads.sections.element(section).toVar();
+export function sectionAt(bindings: Bindings, section: U, s: F, strip: U, at: F = float(0)) {
+  const head = bindings.sections.element(section).toVar();
   const count = uint(head.x).toVar();
   const reference = head.y;
   const refIndex = uint(reference.floor());
@@ -122,7 +125,7 @@ export function sectionAt(reads: Reads, section: U, s: F, strip: U, at: F = floa
   const firstKind = float(-1).toVar();
   const lastKind = float(-1).toVar();
   Loop({ start: uint(0), end: count, type: "uint", condition: "<" }, ({ i }) => {
-    const { width, kind: kindOf, direction: directionOf } = stripOf(reads, section, i, s);
+    const { width, kind: kindOf, direction: directionOf } = stripOf(bindings, section, i, s);
     If(i.equal(refIndex), () => void centre.assign(edge.add(refShare.mul(width))));
     If(i.equal(atIndex), () => void anchor.assign(edge.add(atShare.mul(width))));
     If(i.equal(strip), () => {
@@ -147,7 +150,7 @@ export function sectionAt(reads: Reads, section: U, s: F, strip: U, at: F = floa
         .add(offset)
         .greaterThanEqual(1)
         .and(strip.add(offset).lessThanEqual(count.add(1))),
-      styleOf(reads, section, count, strip.add(offset).sub(1)),
+      styleOf(bindings, section, count, strip.add(offset).sub(1)),
       uint(0),
     );
   const styles = styleAt(0).bitOr(styleAt(1).shiftLeft(8)).bitOr(styleAt(2).shiftLeft(16)).bitOr(styleAt(3).shiftLeft(24));
@@ -169,12 +172,12 @@ export function sectionAt(reads: Reads, section: U, s: F, strip: U, at: F = floa
 }
 
 /** The kind of the strip under `offset` at station `s`, the first whose span holds it as `Alignment.sample` finds it; -1 for none. */
-export function kindAt(reads: Reads, section: U, s: F, offset: F): F {
-  const { count, first } = sectionAt(reads, section, s, uint(0));
+export function kindAt(bindings: Bindings, section: U, s: F, offset: F): F {
+  const { count, first } = sectionAt(bindings, section, s, uint(0));
   const edge = first.toVar();
   const kind = float(-1).toVar();
   Loop({ start: uint(0), end: count, type: "uint", condition: "<" }, ({ i }) => {
-    const strip = stripOf(reads, section, i, s);
+    const strip = stripOf(bindings, section, i, s);
     If(
       strip.width
         .greaterThan(0)

@@ -34,7 +34,7 @@ export const dash = (s: F, painted: F | number, gap: F | number, aa: F): F => {
 };
 
 /** Cover of marking style `style` (see Tables.styles) at `d` across its boundary and station `s`. */
-export function styleCover(styles: StorageBufferNode<"vec4">, style: U, d: F, s: F, aaAcross: F, aaAlong: F): F {
+function styleCover(styles: StorageBufferNode<"vec4">, style: U, d: F, s: F, aaAcross: F, aaAlong: F): F {
   const cover = float(0).toVar();
   If(style.greaterThan(0), () => {
     Loop({ start: uint(0), end: uint(STYLE.lines), type: "uint", condition: "<" }, ({ i }) => {
