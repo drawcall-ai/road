@@ -32,7 +32,7 @@ const ready = (node: TileNode): boolean => node.state === "resident";
 /** Whether `node` is as loaded as it will be for now: resident, failed for good, or crowded out until room frees up. */
 const settled = (node: TileNode): boolean => ready(node) || node.state === "failed" || node.state === "crowded";
 
-export function refine(root: TileNode, view: View, terrain: Terrain, frame: number): Refinement {
+export function refine(root: TileNode, view: View, terrain: Terrain, round: number): Refinement {
   const draw: TileNode[] = [];
   const wanted: [TileNode, number][] = [];
   let complete = true;
@@ -40,15 +40,15 @@ export function refine(root: TileNode, view: View, terrain: Terrain, frame: numb
     const distance = Math.max(node.box.distanceToPoint(at), 1);
     return (node.error * view.pixels) / (view.ortho ? 1 : distance);
   };
-  /** Want `node`, which the view needs: it is used this frame, so no other tile's arrival evicts it. */
+  /** Want `node`, which the view needs: it is used this round, so no other tile's arrival evicts it. */
   const want = (node: TileNode, priority: number) => {
-    node.used = frame;
+    node.used = round;
     wanted.push([node, priority]);
   };
   const visit = (node: TileNode) => {
     measure(node, terrain);
     if (!view.frustum.intersectsBox(node.box)) return;
-    node.used = frame;
+    node.used = round;
     if (!settled(node)) {
       want(node, Infinity);
       complete = false;
@@ -63,7 +63,7 @@ export function refine(root: TileNode, view: View, terrain: Terrain, frame: numb
       return view.frustum.intersectsBox(child.box);
     });
     // The view uses its children too, those still to draw included: no sibling's arrival evicts them.
-    for (const child of seen) child.used = frame;
+    for (const child of seen) child.used = round;
     if (refine || ahead > MAX_ERROR) for (const child of seen) if (!settled(child)) want(child, Math.max(error, ahead));
     if (refine && seen.every(ready)) for (const child of seen) visit(child);
     else {

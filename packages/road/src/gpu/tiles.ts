@@ -26,8 +26,15 @@ export interface Resident {
 /** Work items one pass runs, as uvec4s. */
 type Items = number[];
 
-/** What a tile could not get: a slot or pool records (room), or a repeat's block for its instances. */
-export type Shortage = "room" | "blocks";
+/** What a tile could not get: a slot of the tile table, records of some kinds, or a block of some repeats, by index. */
+export interface Shortage {
+  slot: boolean;
+  kinds: Kind[];
+  repeats: number[];
+}
+
+/** Whether `added` made it onto the GPU. */
+export const isResident = (added: Resident | Shortage): added is Resident => "ranges" in added;
 
 export class TileStore {
   private readonly freeSlots = Array.from({ length: MAX_TILES }, (_, i) => MAX_TILES - 1 - i);
@@ -66,18 +73,21 @@ export class TileStore {
     });
     const counts = byKind((kind) => words[HEADER[kind]] ?? 0);
     const slot = this.freeSlots.pop();
-    if (slot === undefined) return "room";
     const starts = byKind((kind) => this.pool(kind).take(counts[kind]));
     const blocks = totals.map((total, r) => (total > 0 ? (this.freeBlocks[r]?.pop() ?? null) : null));
-    const placesAll = totals.every((total, r) => total === 0 || blocks[r] !== null);
-    if (!placesAll || KINDS.some((kind) => starts[kind] === null)) {
+    const shortage: Shortage = {
+      slot: slot === undefined,
+      kinds: KINDS.filter((kind) => starts[kind] === null),
+      repeats: totals.flatMap((total, r) => (total > 0 && blocks[r] === null ? [r] : [])),
+    };
+    if (slot === undefined || shortage.kinds.length > 0 || shortage.repeats.length > 0) {
       for (const kind of KINDS) {
         const start = starts[kind];
         if (start !== null) this.pool(kind).give(start, counts[kind]);
       }
       blocks.forEach((block, r) => block !== null && this.freeBlocks[r]?.push(block));
-      this.freeSlots.push(slot);
-      return placesAll ? "room" : "blocks";
+      if (slot !== undefined) this.freeSlots.push(slot);
+      return shortage;
     }
     const ranges = byKind((kind): readonly [number, number] => [starts[kind] ?? 0, counts[kind]]);
     const resident: Resident = { slot, origin, ranges, blocks, instances: totals, box };
@@ -106,7 +116,11 @@ export class TileStore {
   /** Move the repeats' origin to `origin`, placing every instance again from it. */
   rebase(origin: Vector3): void {
     this.origin.copy(origin);
-    for (const repeat of this.repeats) repeat.position.copy(origin);
+    // Their matrices too: three updated the scene's before this render's update, and draws with them.
+    for (const repeat of this.repeats) {
+      repeat.position.copy(origin);
+      repeat.updateMatrixWorld(true);
+    }
     for (const resident of this.placing) this.place(resident);
   }
 

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { bake } from "../src/bake/index.js";
 import { tileName, type IndexFile } from "../src/format.js";
+import { tileTree } from "../src/stream/tree.js";
 import { town } from "./fixtures/town.js";
 
 const indexOf = (outputs: Record<string, Uint8Array>): IndexFile => JSON.parse(new TextDecoder().decode(outputs["index.json"]));
@@ -23,4 +24,10 @@ it("bakes the same bytes from the same network", () => {
   const [a, b] = [bake(town()), bake(town())];
   expect(Object.keys(a).sort()).toEqual(Object.keys(b).sort());
   for (const name of Object.keys(a)) expect(a[name]).toEqual(b[name]);
+});
+
+it("bakes an empty network into a root that draws nothing", () => {
+  const index = indexOf(bake({ junctions: [], ways: [] }));
+  expect(tileTree(index).name).toBe(tileName(0, 0, 0));
+  expect(index.largest).toEqual({ strips: 0, extrusions: 0 });
 });

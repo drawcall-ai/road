@@ -1,10 +1,11 @@
 import type { RoadIndex } from "../loader/road-index.js";
-import type { Shortage, TileStore } from "../gpu/tiles.js";
+import { isResident, type Resident, type Shortage, type TileStore } from "../gpu/tiles.js";
 import type { TileNode } from "./tree.js";
 
 // Fetching and uploading tiles within a phone's budgets: a few fetches at a time, most wanted first, and about half a
-// megabyte copied to the GPU per frame. A tile that does not fit takes the room of those no view used for longest; one
-// that does not fit beside what the view uses waits, crowded out, while coarser tiles draw.
+// megabyte copied to the GPU per round. A round is the updates of each camera drawing the Roads, once; what a view used
+// in this round or the last stays. A tile that does not fit takes the room of those no view used for longest; one that
+// does not fit beside what the views use waits, crowded out, while coarser tiles draw.
 
 const FETCHES = 4;
 const UPLOAD_BYTES = 512 * 1024;
@@ -51,13 +52,13 @@ export class Loads {
   }
 
   /**
-   * Copy arrived tiles to the GPU, those of `want` first, within the frame's budget, making room from tiles that no
-   * view used since before `frame`.
+   * Copy arrived tiles to the GPU, those of `want` first, within the round's budget, making room from tiles that no
+   * view used in `round` or the one before.
    */
-  upload(want: readonly TileNode[], frame: number): void {
-    // A crowded tile no view used this round lets go of its bytes; it is fetched again if one needs it.
+  upload(want: readonly TileNode[], round: number): void {
+    // A crowded tile no view uses any more lets go of its bytes; it is fetched again if one needs it.
     for (const node of this.arrived)
-      if (node.state === "crowded" && node.used < frame) {
+      if (node.state === "crowded" && !inUse(node, round)) {
         this.arrived.delete(node);
         node.data = null;
         node.state = "absent";
@@ -69,9 +70,9 @@ export class Loads {
       const data = node.data;
       if (!data) continue;
       let resident = this.store.add(data, node.origin, node.box);
-      while (typeof resident === "string" && this.evict(frame, resident)) resident = this.store.add(data, node.origin, node.box);
-      if (typeof resident === "string") {
-        // It tries again each frame, as the view moves on and frees room.
+      while (!isResident(resident) && this.evict(round, resident)) resident = this.store.add(data, node.origin, node.box);
+      if (!isResident(resident)) {
+        // It tries again each round, as the views move on and free room.
         node.state = "crowded";
         if (!this.warned) console.warn("Roads: the view needs more tiles than a Roads holds; coarser tiles draw in their place");
         this.warned = true;
@@ -82,7 +83,7 @@ export class Loads {
       budget -= data.byteLength;
       node.resident = resident;
       node.state = "resident";
-      node.used = frame;
+      node.used = round;
       this.resident.add(node);
     }
   }
@@ -98,11 +99,13 @@ export class Loads {
     return this.resident;
   }
 
-  /** Free the tile used longest ago, before `frame`, that frees what is short; false if there is none. */
-  private evict(frame: number, short: Shortage): boolean {
-    const frees = (node: TileNode) => short === "room" || (node.resident?.blocks.some((block) => block !== null) ?? false);
+  /** Free the tile no view uses that was used longest ago and frees some of what is short; false if there is none. */
+  private evict(round: number, short: Shortage): boolean {
+    const frees = ({ ranges, blocks }: Resident) =>
+      short.slot || short.kinds.some((kind) => ranges[kind][1] > 0) || short.repeats.some((r) => (blocks[r] ?? null) !== null);
     let oldest: TileNode | null = null;
-    for (const node of this.resident) if (node.level > 0 && node.used < frame && frees(node) && (!oldest || node.used < oldest.used)) oldest = node;
+    for (const node of this.resident)
+      if (node.level > 0 && !inUse(node, round) && node.resident && frees(node.resident) && (!oldest || node.used < oldest.used)) oldest = node;
     if (!oldest?.resident) return false;
     this.store.remove(oldest.resident);
     oldest.resident = null;
@@ -117,3 +120,6 @@ export class Loads {
     this.arrived.clear();
   }
 }
+
+/** Whether a view used `node` in `round` or the one before: a camera later in the round may not have updated yet. */
+const inUse = (node: TileNode, round: number): boolean => node.used >= round - 1;

@@ -19,7 +19,7 @@ function store(room: number) {
   return {
     held,
     add(_: Uint8Array, origin: readonly [number, number], box: Resident["box"]): Resident | Shortage {
-      if (held.size >= room) return "room";
+      if (held.size >= room) return { slot: true, kinds: [], repeats: [] };
       const resident: Resident = { slot: held.size, origin, ranges: byKind(() => [0, 0] as const), blocks: [], instances: [], box };
       held.add(resident);
       return resident;
@@ -118,20 +118,36 @@ it("draws coarser tiles while the tiles a view needs do not fit, fetches each on
   expect(errors).toEqual([]);
 });
 
-it("frees one tile holding repeat blocks for each arrival short of blocks, and no other", async () => {
+it("frees, for an arrival short of a repeat's blocks, one tile holding a block of that repeat", async () => {
   const root = tileTree(file);
-  // The finest tiles each place repeats in a block of their own, and the store holds a handful of blocks.
-  const leaves = new Set(file.tiles.filter(([level]) => level === file.grid.leaves).map(([level, x, z]) => outputs[`tile-${level}-${x}-${z}.bin`]));
+  // The finest tiles each place one of two repeats, alternating, in a block of their own; the store holds a few blocks of each.
+  const repeatOf = new Map(
+    file.tiles.filter(([level]) => level === file.grid.leaves).map(([level, x, z]) => [outputs[`tile-${level}-${x}-${z}.bin`], (x + z) % 2] as const),
+  );
   const held = new Set<Resident>();
-  let blocks = 6;
+  const blocks = new Map([
+    [0, 3],
+    [1, 3],
+  ]);
+  let short: number | null = null;
   let removed = 0;
   const removals: number[] = [];
   const room = {
     add(data: Uint8Array, origin: readonly [number, number], box: Resident["box"]): Resident | Shortage {
-      const leaf = leaves.has(data);
-      if (leaf && blocks === 0) return "blocks";
-      if (leaf) blocks--;
-      const resident: Resident = { slot: held.size, origin, ranges: byKind(() => [0, 0] as const), blocks: leaf ? [0] : [], instances: [], box };
+      const r = repeatOf.get(data);
+      if (r !== undefined && blocks.get(r) === 0) {
+        short = r;
+        return { slot: false, kinds: [], repeats: [r] };
+      }
+      if (r !== undefined) blocks.set(r, (blocks.get(r) ?? 0) - 1);
+      const resident: Resident = {
+        slot: held.size,
+        origin,
+        ranges: byKind(() => [0, 0] as const),
+        blocks: [r === 0 ? 0 : null, r === 1 ? 0 : null],
+        instances: [],
+        box,
+      };
       held.add(resident);
       removals.push(removed);
       removed = 0;
@@ -139,7 +155,8 @@ it("frees one tile holding repeat blocks for each arrival short of blocks, and n
     },
     remove(resident: Resident) {
       held.delete(resident);
-      blocks += resident.blocks.length;
+      resident.blocks.forEach((block, r) => block !== null && blocks.set(r, (blocks.get(r) ?? 0) + 1));
+      expect(short !== null && resident.blocks[short] !== null).toBe(true);
       removed++;
     },
   };
@@ -157,4 +174,34 @@ it("frees one tile holding repeat blocks for each arrival short of blocks, and n
   }
   expect(removals.some((count) => count === 1)).toBe(true);
   expect(removals.every((count) => count <= 1)).toBe(true);
+});
+
+it("keeps what each of two cameras uses, fetching nothing again once both views settle", async () => {
+  const root = tileTree(file);
+  const fetched = new Map<string, number>();
+  const index = new RoadIndex(file, async (name) => {
+    fetched.set(name, (fetched.get(name) ?? 0) + 1);
+    return outputs[name] ?? new Uint8Array();
+  });
+  const loads = new Loads(index, store(6), (error) => {
+    throw error;
+  });
+  const views = [view([0, 0], 300), view([0, 900], 300)];
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  try {
+    // Each round, each camera updates once, as a main view and a minimap do.
+    for (let round = 0; round < 300; round++) {
+      if (round === 100) fetched.clear();
+      for (const at of views) {
+        const refinement = refine(root, at, flatTerrain, round);
+        loads.upload(refinement.want, round);
+        loads.fetch(refinement.want);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  } finally {
+    warn.mockRestore();
+  }
+  expect(fetched.size).toBe(0);
+  expect(loads.busy).toBe(false);
 });

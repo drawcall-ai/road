@@ -81,8 +81,8 @@ export class Roads extends Object3D {
   private readonly meshes: Mesh[];
   private renderer: Renderer | null = null;
   private failure: Error | undefined;
-  /** Counts rounds in which each camera drawing the Roads updates it once: what a round used stays resident through it. */
-  private frame = 0;
+  /** Counts rounds in which each camera drawing the Roads updates it once: what a view used stays through the next. */
+  private round = 0;
   private readonly updated = new Set<Camera>();
   private disposed = false;
   private readonly eye = new Vector3();
@@ -141,7 +141,7 @@ export class Roads extends Object3D {
 
   private stream(camera: Camera, renderer: Renderer): void {
     if (this.updated.has(camera)) {
-      this.frame++;
+      this.round++;
       this.updated.clear();
     }
     this.updated.add(camera);
@@ -163,8 +163,8 @@ export class Roads extends Object3D {
     const pixels = ((camera.projectionMatrix.elements[5] ?? 1) * drawingHeight(renderer) * Roads.quality) / 2;
     const ortho = "isOrthographicCamera" in camera && camera.isOrthographicCamera === true;
     const view = { eye, ahead: ahead.copy(eye).addScaledVector(motion.velocity, LOOKAHEAD), frustum, pixels, ortho };
-    const refinement = refine(this.root, view, this.terrain, this.frame);
-    this.loads.upload(refinement.want, this.frame);
+    const refinement = refine(this.root, view, this.terrain, this.round);
+    this.loads.upload(refinement.want, this.round);
     this.loads.fetch(refinement.want);
     if (this.store.origin.distanceTo(flat.set(eye.x, 0, eye.z)) > REBASE)
       this.store.rebase(flat.set(Math.round(eye.x / 100) * 100, 0, Math.round(eye.z / 100) * 100));

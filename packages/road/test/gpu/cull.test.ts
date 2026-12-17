@@ -4,7 +4,7 @@ import { SEGMENT, WAY, type IndexFile } from "../../src/format.js";
 import { Buffers, DRAWS, drawIndex, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { cullPass, drawsPass } from "../../src/gpu/cull.js";
 import { planesPass } from "../../src/gpu/prepare.js";
-import { TileStore } from "../../src/gpu/tiles.js";
+import { isResident, TileStore } from "../../src/gpu/tiles.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import { terrain, town } from "../fixtures/town.js";
@@ -30,7 +30,7 @@ it("draws what a resident tile's records hold, and nothing of the records no til
   const leaf = leaves.sort((a, b) => (outputs[b.name]?.byteLength ?? 0) - (outputs[a.name]?.byteLength ?? 0))[0];
   if (!leaf) throw new Error("no leaf");
   const resident = tiles.add(outputs[leaf.name] ?? new Uint8Array(), leaf.origin, leaf.box);
-  if (typeof resident === "string") throw new Error(`the tile lacked ${resident}`);
+  if (!isResident(resident)) throw new Error(`the tile did not fit: ${JSON.stringify(resident)}`);
   const camera = [leaf.origin[0], 50, leaf.origin[1]] as const;
   tiles.show(resident, true, [camera[0], camera[2]]);
   tiles.commit();

@@ -18,7 +18,7 @@ export interface TileNode {
   state: "absent" | "loading" | "arrived" | "crowded" | "resident" | "failed";
   data: Uint8Array | null;
   resident: Resident | null;
-  /** The last frame a camera's view held it. */
+  /** The last round a camera's view held it. */
   used: number;
   /** Whether its box has its heights yet. */
   measured: boolean;

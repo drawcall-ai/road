@@ -1,11 +1,12 @@
 import { afterAll, expect, it } from "vitest";
+import { Vector3 } from "three/webgpu";
 import { Alignment } from "../../src/index.js";
 import { finestWays } from "../../src/align.js";
 import { bake } from "../../src/bake/index.js";
 import { HEADER, SEGMENT, SPAN, type IndexFile } from "../../src/format.js";
 import { Buffers } from "../../src/gpu/buffers.js";
 import { livePass, placePass, planesPass } from "../../src/gpu/prepare.js";
-import { TileStore, type Resident } from "../../src/gpu/tiles.js";
+import { isResident, TileStore, type Resident } from "../../src/gpu/tiles.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import { terrain, town } from "../fixtures/town.js";
@@ -62,7 +63,7 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
   };
   const add = (node: TileNode) => {
     const resident = tiles.add(outputs[node.name] ?? new Uint8Array(), node.origin, node.box);
-    if (typeof resident === "string") throw new Error(`the leaf lacked ${resident}`);
+    if (!isResident(resident)) throw new Error(`the leaf did not fit: ${JSON.stringify(resident)}`);
     return resident;
   };
 
@@ -116,6 +117,10 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
   // Its last instance stands upright, as lamps do.
   const last = (instancesOf(fewer) - 1) * 16;
   expect(second.matrices[last + 5] ?? 0).toBeCloseTo(1, 4);
+
+  // Moving the origin moves the repeats' matrices at once, for the render already under way.
+  tiles.rebase(new Vector3(1000, 0, -1000));
+  expect(repeat.matrixWorld.elements.slice(12, 15)).toEqual([1000, 0, -1000]);
   buffers.dispose();
   for (const each of repeats) each.dispose();
 });

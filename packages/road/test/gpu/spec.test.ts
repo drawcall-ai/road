@@ -8,7 +8,7 @@ import { SEGMENT, type IndexFile } from "../../src/format.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import { Buffers, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { RoadRepeat } from "../../src/repeats.js";
-import { TileStore } from "../../src/gpu/tiles.js";
+import { isResident, TileStore } from "../../src/gpu/tiles.js";
 import { planesPass } from "../../src/gpu/prepare.js";
 import { segmentOf, wayOf } from "../../src/gpu/records.js";
 import { dropOf, frameAt, kindAt, raiseOf, sample } from "../../src/gpu/alignment.js";
@@ -47,7 +47,7 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
   gather(tileTree(index));
   const residents = leaves.map(({ name, origin, box }) => {
     const resident = tiles.add(outputs[name] ?? new Uint8Array(), origin, box);
-    if (typeof resident === "string") throw new Error(`a tile lacked ${resident}`);
+    if (!isResident(resident)) throw new Error(`a tile did not fit: ${JSON.stringify(resident)}`);
     tiles.show(resident, true, [camera[0], camera[2]]);
     return { resident, origin };
   });

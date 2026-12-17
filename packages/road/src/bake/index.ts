@@ -103,8 +103,11 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
       entries.set(name, parent);
     }
   }
+  // A network with nothing in it still has a root, which draws nothing.
+  const root = tileName(0, 0, 0);
+  if (!entries.has(root)) entries.set(root, [0, 0, 0, grid.x, grid.z, grid.x + grid.size, grid.z + grid.size, null, null, 0, errorOf(grid, 0), 0]);
   const largest = {
-    strips: Math.max(...laid.ways.map((way) => way.strips.length)),
+    strips: Math.max(0, ...laid.ways.map((way) => way.strips.length)),
     extrusions: Math.max(0, ...laid.ways.map((way) => way.section.extrusions?.length ?? 0)),
   };
   const index: IndexFile = { grid, tiles: [...entries.values()], ...tables.tables, most, largest };
