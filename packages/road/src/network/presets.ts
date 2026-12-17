@@ -120,6 +120,13 @@ export function ramp({ side = "right" }: RampOptions = {}): Section {
   return { strips, markings: marks, reference: side === "right" ? 0 : 2, speed: 60, maxCant: 0.06 };
 }
 
+/**
+ * Standard-gauge track as `track` lays it, which a track strip's surface also paints, to show it from afar: each rail's
+ * centre from the track's, a rail's width, and sleepers every `spacing` metres from the way's start, `length` across
+ * and `width` along.
+ */
+export const TRACK = { rail: 0.75, railWidth: 0.08, sleepers: { spacing: 0.6, length: 2.6, width: 0.26 } } as const;
+
 export interface TrackOptions {
   /** Parallel tracks, 4 m apart; 1 by default. */
   tracks?: number;
@@ -137,8 +144,8 @@ export function track({ tracks = 1, electrified = true }: TrackOptions = {}): Se
   const repeats: Repeat[] = [];
   for (let i = 0; i < tracks; i++) {
     const centre = i + 0.5;
-    extrusions.push(rail(centre, -0.75), rail(centre, 0.75));
-    repeats.push({ name: "sleeper", spacing: 0.6, boundary: centre, extent: 1.4, upright: false });
+    extrusions.push(rail(centre, -TRACK.rail), rail(centre, TRACK.rail));
+    repeats.push({ name: "sleeper", spacing: TRACK.sleepers.spacing, boundary: centre, extent: 1.4, upright: false });
   }
   if (electrified) {
     repeats.push({ name: "mast", spacing: 60, boundary: 0.5, offset: -2.6, extent: 8, turn: Math.PI });
@@ -159,11 +166,12 @@ function kerb(boundary: number, side: -1 | 1): Extrusion {
 
 /** A steel rail sitting on the sleepers, `offset` metres right of `boundary`. */
 function rail(boundary: number, offset: number): Extrusion {
+  const half = TRACK.railWidth / 2;
   const outline: OutlinePoint[] = [
-    [-0.04, 0.08],
-    [-0.04, 0.25],
-    [0.04, 0.25],
-    [0.04, 0.08],
+    [-half, 0.08],
+    [-half, 0.25],
+    [half, 0.25],
+    [half, 0.08],
   ];
   return { outline, boundary, offset, color: 0x8d8a86, roughness: 0.35, metalness: 1 };
 }

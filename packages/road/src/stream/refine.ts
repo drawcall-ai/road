@@ -58,18 +58,18 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
     if (!ready(node)) return;
     const error = errorFrom(node, view.eye);
     const ahead = errorFrom(node, view.ahead);
-    const refine = node.children.length > 0 && error > MAX_ERROR;
+    const deeper = node.children.length > 0 && error > MAX_ERROR;
     const seen = node.children.filter((child) => {
       measure(child, terrain);
       return view.frustum.intersectsBox(child.box);
     });
     // The view uses its children too, those still to draw included: no sibling's arrival evicts them.
     for (const child of seen) child.used = round;
-    if (refine || ahead > MAX_ERROR) for (const child of seen) if (!settled(child)) want(child, Math.max(error, ahead));
-    if (refine && seen.every(ready)) for (const child of seen) visit(child);
+    if (deeper || ahead > MAX_ERROR) for (const child of seen) if (!settled(child)) want(child, Math.max(error, ahead));
+    if (deeper && seen.every(ready)) for (const child of seen) visit(child);
     else {
       draw.push(node);
-      if (refine && !seen.every(settled)) complete = false;
+      if (deeper && !seen.every(settled)) complete = false;
     }
   };
   visit(root);

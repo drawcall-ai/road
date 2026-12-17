@@ -24,7 +24,7 @@ export class LoadingItem {
 
   constructor(
     private readonly name: string,
-    readonly manager: LoadingManager = DefaultLoadingManager,
+    private readonly manager: LoadingManager = DefaultLoadingManager,
   ) {}
 
   /** An update by `renderer` with `camera` in `round`, whose view `lacks` tiles or not; while held, watch for renders without one. */

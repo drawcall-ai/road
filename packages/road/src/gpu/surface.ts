@@ -17,7 +17,7 @@ import { STRIP_KINDS } from "../alignment/section.js";
 /** How far a roundabout's ring lies above the ways it meets, which reach into it. */
 const RING_LIFT = 0.03;
 
-/** TSL nodes of the surface, for the app's own additions to its material (see `Roads.nodes`). */
+/** TSL nodes of the surface, for the app's own additions to its material (see `Roads.surfaceNodes`). */
 export interface SurfaceNodes {
   /** Metres along the way. */
   station: Node<"float">;

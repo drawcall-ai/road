@@ -3,6 +3,7 @@ import type { Node, StorageBufferNode } from "three/webgpu";
 import { STYLE } from "../format.js";
 import { MARKS } from "../layout/laid.js";
 import { STRIP_KINDS } from "../alignment/section.js";
+import { TRACK } from "../network/presets.js";
 
 // Painting in the fragment shader, from station and offset: markings as data-driven line styles, the markings at way
 // ends, a track's rails and sleepers, and a gore's hatching. Every line is box-filtered over the pixel's footprint, and
@@ -110,9 +111,10 @@ export function trackCover(s: F, x: F, width: F): { sleepers: F; rails: F } {
   const aaX = max(x.fwidth(), 1e-4);
   const aaS = max(s.fwidth(), 1e-4);
   const centred = x.sub(width.mul(0.5));
-  // Sleepers are centred on stations k × 0.6, as the sleeper repeats stand.
-  const sleepers = band(centred, 2.6, aaX).mul(dash(s.add(0.13), 0.26, 0.34, aaS));
-  const rails = band(abs(centred).sub(0.75), 0.08, aaX);
+  // Sleepers are centred on the stations `track`'s sleeper repeats stand at.
+  const { length, width: along, spacing } = TRACK.sleepers;
+  const sleepers = band(centred, length, aaX).mul(dash(s.add(along / 2), along, spacing - along, aaS));
+  const rails = band(abs(centred).sub(TRACK.rail), TRACK.railWidth, aaX);
   return { sleepers, rails };
 }
 

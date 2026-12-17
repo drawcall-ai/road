@@ -67,7 +67,7 @@ export class Roads extends Object3D {
   /** The materials of the surfaces, flanks and extrusions: add to their nodes before the first render. */
   readonly materials: { surface: MeshStandardNodeMaterial; flank: MeshStandardNodeMaterial; extrusion: MeshStandardNodeMaterial };
   /** The surface's nodes, for the app's own additions to `materials.surface`, such as wear or wetness. */
-  readonly nodes: SurfaceNodes;
+  readonly surfaceNodes: SurfaceNodes;
   /** The instances of each repeat name: add what draws them, an InstancedMesh or @drawcall/lod's Lod, as their child. */
   readonly repeats: ReadonlyMap<string, RoadRepeat>;
 
@@ -109,7 +109,7 @@ export class Roads extends Object3D {
       draws: drawsPass(this.buffers),
     };
     const surface = surfaceMaterial(this.buffers);
-    this.nodes = surface.nodes;
+    this.surfaceNodes = surface.nodes;
     this.materials = { surface: surface.material, flank: flankMaterial(this.buffers), extrusion: extrusionMaterial(this.buffers) };
     const surfaces = drawMeshes(this.buffers, ["strips0", "strips1", "strips2", "plates", "gores"], this.materials.surface);
     const flanks = drawMeshes(this.buffers, ["flanks0", "flanks1", "flanks2", "skirts"], this.materials.flank);

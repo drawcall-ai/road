@@ -79,3 +79,8 @@ it("turns a single way around a roundabout at its end, as a turning circle", () 
   expect(ways.has("roundabout-b")).toBe(true);
   expect(ways.get("street")?.drawn[1]).toBeLessThan(190);
 });
+
+it("throws for a roundabout no way joins", () => {
+  const network = { junctions: [{ id: "lonely", at: [0, 0] as const, kind: "roundabout" as const }], ways: [] };
+  expect(() => align(network)).toThrow(/lonely: a roundabout joins at least one way/);
+});

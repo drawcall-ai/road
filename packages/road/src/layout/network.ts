@@ -87,6 +87,7 @@ export function layNetwork(network: RoadNetwork): LaidNetwork {
     const kind = junction.kind ?? "intersection";
     // A dead end meets no plane: the way's own elevation holds to its end. A roundabout turns it, as a turning circle.
     if (around.length < 2 && kind !== "roundabout") continue;
+    if (around.length === 0) throw new Error(`junction ${junction.id}: a roundabout joins at least one way`);
     const width = Math.max(...around.map((arm) => widthOf(wayAt(ways, arm.way))));
     const laid: LaidJunction = { id: junction.id, kind, at: junction.at, y: junction.y, reach: 10, plate: [], gore: null, width };
     const split = splits.get(junction.id);

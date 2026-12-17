@@ -8,7 +8,7 @@ import { type Resident } from "../../src/gpu/tiles.js";
 import { type TileNode } from "../../src/stream/tree.js";
 import { terrain } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
-import { bakedTown } from "./town.js";
+import { bakedTown } from "../fixtures/baked.js";
 
 const gpu = await headless();
 afterAll(() => gpu.dispose());
@@ -92,15 +92,26 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
 
   // The second leaf takes the freed block: its instances replace the first's, and the rest are cleared to scale 0.
   tiles.remove(first);
-  const second = await run(add(fewer));
+  const secondResident = add(fewer);
+  const second = await run(secondResident);
   expect(second.live).toBe(instancesOf(fewer));
   for (let k = instancesOf(fewer); k < instancesOf(most); k++) expect(second.matrices.subarray(k * 16, k * 16 + 16).every((value) => value === 0)).toBe(true);
   // Its last instance stands upright, as lamps do.
   const last = (instancesOf(fewer) - 1) * 16;
   expect(second.matrices[last + 5] ?? 0).toBeCloseTo(1, 4);
 
-  // Moving the origin moves the repeats' matrices at once, for the render already under way.
+  // Moving the origin moves the repeats' matrices at once, for the render already under way, and places every instance
+  // and cluster box again relative to it.
+  const before = Array.from(second.matrices.subarray(last + 12, last + 15));
+  const box = cluster.boundingBox.clone();
   tiles.rebase(new Vector3(1000, 0, -1000));
   expect(repeat.matrixWorld.elements.slice(12, 15)).toEqual([1000, 0, -1000]);
+  buffers.uniforms.shift.value.set(...camera).sub(tiles.origin);
+  const rebased = await run(secondResident);
+  expect(rebased.matrices[last + 12] ?? 0).toBeCloseTo((before[0] ?? 0) - 1000, 2);
+  expect(rebased.matrices[last + 13] ?? 0).toBeCloseTo(before[1] ?? 0, 2);
+  expect(rebased.matrices[last + 14] ?? 0).toBeCloseTo((before[2] ?? 0) + 1000, 2);
+  expect(cluster.boundingBox.min.x).toBeCloseTo(box.min.x - 1000, 6);
+  expect(cluster.boundingBox.max.z).toBeCloseTo(box.max.z + 1000, 6);
   dispose();
 });

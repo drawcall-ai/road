@@ -6,7 +6,7 @@ import { cullPass, cullRegions, drawsPass } from "../../src/gpu/cull.js";
 import { livePass, placePass, planesPass } from "../../src/gpu/prepare.js";
 import type { Terrain } from "../../src/terrain.js";
 import { headless } from "./renderer.js";
-import { bakedTown } from "./town.js";
+import { bakedTown } from "../fixtures/baked.js";
 
 const gpu = await headless();
 afterAll(() => gpu.dispose());

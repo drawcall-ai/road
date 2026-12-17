@@ -9,7 +9,7 @@ import { segmentOf, wayOf } from "../../src/gpu/records.js";
 import { dropOf, frameAt, kindAt, raiseOf, sample } from "../../src/gpu/alignment.js";
 import { terrain } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
-import { bakedTown } from "./town.js";
+import { bakedTown } from "../fixtures/baked.js";
 
 const gpu = await headless();
 afterAll(() => gpu.dispose());

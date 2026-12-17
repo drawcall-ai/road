@@ -17,7 +17,7 @@ const SHARES = 48;
 /** Leaf tiles whose repeats are placed at once. */
 export const REPEAT_BLOCKS = 48;
 /** Quads along a segment, per tessellation bucket. */
-export const QUADS = [2, 8, 32] as const;
+const QUADS = [2, 8, 32] as const;
 /** Quads along each fillet of a plate. */
 export const FILLET = 8;
 

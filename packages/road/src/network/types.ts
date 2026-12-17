@@ -97,7 +97,10 @@ export interface Section {
 /** A station along a way, or `[start, end]` of a taper; negative stations count back from the way's end. */
 export type Station = number | readonly [number, number];
 
-/** What a strip is: it sets its surface, how high it is raised, and which strips get end markings. */
+/**
+ * What a strip is: it sets its surface, how high it is raised, and which strips get end markings. A track's surface
+ * paints standard-gauge rails and sleepers every 0.6 m as `track` lays them, which show from afar.
+ */
 export type StripKind = "lane" | "shoulder" | "cycle" | "sidewalk" | "median" | "verge" | "island" | "track";
 
 /** A band of one kind along a way. */

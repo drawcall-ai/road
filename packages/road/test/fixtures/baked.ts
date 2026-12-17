@@ -5,7 +5,7 @@ import { isResident, TileStore, type Resident } from "../../src/gpu/tiles.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import type { Terrain } from "../../src/terrain.js";
-import { town } from "../fixtures/town.js";
+import { town } from "./town.js";
 
 /**
  * The town baked, and the GPU's pools as a Roads on `terrain` keeps them, still empty: its buffers, `blocks` blocks of

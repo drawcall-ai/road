@@ -76,13 +76,13 @@ Model each object standing at its origin, its front along -z and its +x to the w
 
 ## Materials
 
-Add to `roads.materials` before the first render, since their pipelines compile once and never change as tiles stream. `roads.nodes` gives the surface's station, offset, kind and paint coverage for that; wet asphalt darkens, paint less so:
+Add to `roads.materials` before the first render, since their pipelines compile once and never change as tiles stream. `roads.surfaceNodes` gives the surface's station, offset, kind and paint coverage for that; wet asphalt darkens, paint less so:
 
 ```ts
 import { mix } from "three/tsl";
 
 const { surface } = roads.materials;
-if (surface.colorNode) surface.colorNode = surface.colorNode.mul(mix(0.7, 1, roads.nodes.marking));
+if (surface.colorNode) surface.colorNode = surface.colorNode.mul(mix(0.7, 1, roads.surfaceNodes.marking));
 ```
 
 Shadow maps draw what the camera's view drew. Any other render nested in the scene's render, such as a reflector's, culls the `Roads` for its own camera, and the outer view then draws that: take the `Roads` itself, not its meshes, off the nested camera's layers, and its meshes draw what the outer view culled.
