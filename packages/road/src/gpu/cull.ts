@@ -115,11 +115,13 @@ export function cullPass(buffers: Buffers): ComputeNode {
                 j.addAssign(1);
               });
             });
-            If(wide.greaterThanEqual(FLANK_PIXELS).and(way.ring.equal(0)), () => {
+            // A ring's left edge is its island's centre: only its outer, right edge has a flank.
+            If(wide.greaterThanEqual(FLANK_PIXELS), () => {
               const flanks = uint(drawIndex("flanks0")).add(bucket);
-              const first = reserve(flanks, 2);
-              put(flanks, first, i.mul(ENTRY.flanks));
-              put(flanks, first.add(1), i.mul(ENTRY.flanks).add(1));
+              const ring = way.ring.equal(1);
+              const first = reserve(flanks, select(ring, uint(1), uint(2)));
+              put(flanks, first, i.mul(ENTRY.flanks).add(select(ring, uint(1), uint(0))));
+              If(ring.not(), () => put(flanks, first.add(1), i.mul(ENTRY.flanks).add(1)));
             });
           });
         });

@@ -77,7 +77,7 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
   for (const [i, { slot, origin }] of slots.entries()) {
     const at = slot * SEGMENT.size * 4;
     const [p0x, p0z] = [(records[at + SEGMENT.p01 * 4] ?? 0) + origin[0], (records[at + SEGMENT.p01 * 4 + 1] ?? 0) + origin[1]];
-    const [s0, length] = [records[at + SEGMENT.span * 4] ?? 0, records[at + SEGMENT.span * 4 + 1] ?? 0];
+    const [s0, length] = [records[at + SEGMENT.stations * 4] ?? 0, records[at + SEGMENT.stations * 4 + 1] ?? 0];
     const found = finest.find(({ segments }) =>
       segments.some((segment) => Math.abs(segment.s0 - s0) < 1e-3 && Math.abs(segment.bezier[0] - p0x) < 1e-2 && Math.abs(segment.bezier[1] - p0z) < 1e-2),
     );

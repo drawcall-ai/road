@@ -73,10 +73,6 @@ export class Alignment {
     private readonly segments: readonly Segment[],
   ) {}
 
-  get id(): string {
-    return this.way.id;
-  }
-
   /** The stations the way's surface spans: from where it leaves its start junction's plate to where it reaches its end's. */
   get drawn(): [number, number] {
     return drawnRange(this.way);

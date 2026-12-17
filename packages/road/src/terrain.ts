@@ -4,7 +4,8 @@ import type { Node } from "three/webgpu";
 /**
  * The ground the roads lie on, as one height function written twice: in JS for the CPU and as TSL for the GPU. Both
  * must agree, since the GPU draws ways and flanks with the TSL one and `Alignment.sample` answers with the JS one. Both
- * take positions in the space of the `Roads` that draws them.
+ * take positions in the space of the `Roads` that draws them. It stays as it is while a `Roads` draws it: junction
+ * planes and repeats are placed once, as their tiles arrive.
  */
 export interface Terrain {
   height(x: number, z: number): number;

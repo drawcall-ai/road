@@ -21,8 +21,8 @@ export interface Split {
   branch: Arm;
   /** Unit heading from `opposite` through the junction into `along`. */
   heading: Point;
-  /** Which side of `heading` the branch lies on: 1 right, -1 left. */
-  side: 1 | -1;
+  /** Which hand of `heading` the branch lies on: 1 right, -1 left. */
+  hand: 1 | -1;
 }
 
 export function splitOf(junction: Junction, arms: readonly Arm[]): Split {
@@ -35,7 +35,7 @@ export function splitOf(junction: Junction, arms: readonly Arm[]): Split {
   const sum: Point = [along.away[0] - opposite.away[0], along.away[1] - opposite.away[1]];
   const length = Math.hypot(sum[0], sum[1]);
   const heading: Point = [sum[0] / length, sum[1] / length];
-  return { junction, along, opposite, branch, heading, side: cross(heading, branch.away) >= 0 ? 1 : -1 };
+  return { junction, along, opposite, branch, heading, hand: cross(heading, branch.away) >= 0 ? 1 : -1 };
 }
 
 /** The tangent each of the split's ways meets the junction on, by way and side. */
@@ -57,12 +57,12 @@ export function branchPoint(split: Split, curve: PlanCurve, strips: readonly Lai
   const { opposite } = split;
   const s = endStation(opposite.side, curve);
   // The opposite way travels along `heading` where it ends at the junction, against it where it starts there.
-  const side = opposite.side === "end" ? split.side : -split.side;
+  const hand = opposite.side === "end" ? split.hand : -split.hand;
   const offsets = boundaries(strips, reference, s);
   const present = strips.map((_, i) => ({ i, width: (offsets[i + 1] ?? 0) - (offsets[i] ?? 0) })).filter(({ width }) => width > 0.01);
-  const outer = side > 0 ? present.at(-1) : present[0];
+  const outer = hand > 0 ? present.at(-1) : present[0];
   if (!outer) throw new Error(`junction ${split.junction.id}: the way it branches from has no strips there`);
-  const inner = offsets[side > 0 ? outer.i : outer.i + 1] ?? 0;
+  const inner = offsets[hand > 0 ? outer.i : outer.i + 1] ?? 0;
   const middle = ((offsets[outer.i] ?? 0) + (offsets[outer.i + 1] ?? 0)) / 2;
   const offset = split.junction.kind === "turnout" ? middle : inner;
   const [x, z] = curve.point(s);
@@ -75,16 +75,16 @@ export function meetSplit(junction: LaidJunction, split: Split, ways: readonly L
   let planar = 30;
   if (split.junction.kind === "ramp") {
     // `along` travels along `heading` where it starts at the junction; the branch lies on `side` of it there.
-    const flip = (side: 1 | -1): 1 | -1 => (side > 0 ? -1 : 1);
+    const flip = (hand: 1 | -1): 1 | -1 => (hand > 0 ? -1 : 1);
     const through: GoreEdge = {
       way: wayAt(ways, split.along.way),
       side: split.along.side,
-      facing: split.along.side === "start" ? split.side : flip(split.side),
+      facing: split.along.side === "start" ? split.hand : flip(split.hand),
     };
     const edge: GoreEdge = {
       way: wayAt(ways, split.branch.way),
       side: split.branch.side,
-      facing: split.branch.side === "start" ? flip(split.side) : split.side,
+      facing: split.branch.side === "start" ? flip(split.hand) : split.hand,
     };
     junction.gore = goreBetween(through, edge, junction.id);
     planar = junction.gore.length + 15;

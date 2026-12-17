@@ -19,7 +19,7 @@ export const WORK_KIND = {
   /** junction index: solve its plane */
   junctionPlane: 1,
   /** span index, tile slot, first instance of the tile's block: place the span's instances */
-  scatter: 2,
+  place: 2,
   /** block, count: set the block's live count */
   live: 3,
   /** first instance, count: clear instances, so that an InstancedMesh drawing every one shows nothing there */
@@ -66,7 +66,7 @@ export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
   return Fn(() => {
     If(instanceIndex.lessThan(uint(range.y)), () => {
       const item = work.element(uint(range.x).add(instanceIndex)).toVar();
-      If(item.x.equal(WORK_KIND.scatter), () => {
+      If(item.x.equal(WORK_KIND.place), () => {
         const head = spans.element(item.y.mul(SPAN.size).add(SPAN.head)).toVar();
         const place = spans.element(item.y.mul(SPAN.size).add(SPAN.place)).toVar();
         const look = spans.element(item.y.mul(SPAN.size).add(SPAN.look)).toVar();

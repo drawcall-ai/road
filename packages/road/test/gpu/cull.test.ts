@@ -33,7 +33,7 @@ it("draws what the resident tiles' records hold, and nothing of the records no t
   const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
   const drawn = (family: (typeof DRAWS)[number]["family"]) => DRAWS.reduce((sum, draw, d) => sum + (draw.family === family ? (args[d * 4 + 1] ?? 0) : 0), 0);
 
-  // What the tiles' records ask for: each segment's strips present, its flanks unless it is a ring's, its extrusions;
+  // What the tiles' records ask for: each segment's strips present, its two flanks or a ring's outer one, its extrusions;
   // each junction's plate and skirt where it has arms; every gore.
   const expected = { strips: 0, flanks: 0, extrusions: 0, plates: 0, gores: 0 };
   const count = ({ ranges }: Resident) => {
@@ -44,11 +44,11 @@ it("draws what the resident tiles' records hold, and nothing of the records no t
     const wayRecords = buffers.ways.attribute.array;
     const sectionRecords = buffers.sections.attribute.array;
     for (let i = first; i < first + segments; i++) {
-      const span = (i * SEGMENT.size + SEGMENT.span) * 4;
-      const way = (ways + (records[span + 2] ?? 0)) * WAY.size * 4;
+      const stations = (i * SEGMENT.size + SEGMENT.stations) * 4;
+      const way = (ways + (records[stations + 2] ?? 0)) * WAY.size * 4;
       const section = (sections + (wayRecords[way + 1] ?? 0)) * 4;
-      for (let mask = records[span + 3] ?? 0; mask > 0; mask >>= 1) expected.strips += mask & 1;
-      if (wayRecords[way + WAY.drawn * 4 + 3] === 0) expected.flanks += 2;
+      for (let mask = records[stations + 3] ?? 0; mask > 0; mask >>= 1) expected.strips += mask & 1;
+      expected.flanks += wayRecords[way + WAY.drawn * 4 + 3] === 0 ? 2 : 1;
       expected.extrusions += sectionRecords[section + 2] ?? 0;
     }
     const [junctions, junctionCount] = ranges.junctions;

@@ -133,7 +133,7 @@ export class TileStore {
       const items = work[r];
       if (block === null || !repeat || !items) return;
       const first = block * repeat.blockSize;
-      for (let i = 0; i < spanCount; i++) if (records[(spans + i) * SPAN.size * 4 + 1] === r) items.push(WORK_KIND.scatter, spans + i, resident.slot, first);
+      for (let i = 0; i < spanCount; i++) if (records[(spans + i) * SPAN.size * 4 + 1] === r) items.push(WORK_KIND.place, spans + i, resident.slot, first);
       items.push(WORK_KIND.live, block, resident.instances[r] ?? 0, 0);
       repeat.clusters[block]?.boundingBox.copy(resident.box).expandByScalar(repeat.extent).translate(shift.copy(this.origin).negate());
       repeat.dispatchEvent({ type: "clusterschange" });

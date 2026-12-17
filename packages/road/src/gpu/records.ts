@@ -45,7 +45,7 @@ export function segmentOf(bindings: Bindings, slot: U) {
   const at = (k: number) => bindings.segments.element(slot.mul(SEGMENT.size).add(k)).toVar();
   const p01 = at(SEGMENT.p01);
   const p23 = at(SEGMENT.p23);
-  const span = at(SEGMENT.span);
+  const stations = at(SEGMENT.stations);
   const height = at(SEGMENT.height);
   const weight = at(SEGMENT.weight);
   const cant = at(SEGMENT.cant);
@@ -54,10 +54,10 @@ export function segmentOf(bindings: Bindings, slot: U) {
   return {
     tile,
     points: [p01.xy.add(o), p01.zw.add(o), p23.xy.add(o), p23.zw.add(o)] as const,
-    s0: span.x,
-    length: span.y,
-    way: tile.ways.add(uint(span.z)),
-    mask: uint(span.w),
+    s0: stations.x,
+    length: stations.y,
+    way: tile.ways.add(uint(stations.z)),
+    mask: uint(stations.w),
     height: height.xyz,
     taper: height.w,
     weight: weight.xyz,

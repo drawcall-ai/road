@@ -64,7 +64,7 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
     const [p0x, p0z, s0] = [
       (records[at + SEGMENT.p01 * 4] ?? 0) + most.origin[0],
       (records[at + SEGMENT.p01 * 4 + 1] ?? 0) + most.origin[1],
-      records[at + SEGMENT.span * 4] ?? 0,
+      records[at + SEGMENT.stations * 4] ?? 0,
     ];
     const found = finest.find(({ segments }) =>
       segments.some(

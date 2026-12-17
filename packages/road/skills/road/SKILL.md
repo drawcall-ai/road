@@ -50,7 +50,7 @@ To mirror an extrusion's outline, as for a kerb on the other side, negate its x 
 
 ## Give the terrain
 
-A `Terrain` is one height function written twice; both must agree, since the GPU lays ways and flanks with the TSL one and queries answer with the JS one. Ways lie 15 cm above it and flanks reach below it, which hides the difference to a terrain mesh that approximates the function, as long as the mesh never rises above it: sink a coarse distant mesh a little with distance. For [@drawcall/terrain](https://github.com/drawcall-ai/terrain/blob/main/packages/terrain/skills/terrain/SKILL.md), read a height grid of the region with its `heights` and sample the same grid in both functions. The TSL one runs in compute passes too: give it the grid as a texture, read with `textureLoad` or at level 0, never as a storage buffer, which those passes have no binding left for.
+A `Terrain` is one height function written twice; both must agree, since the GPU lays ways and flanks with the TSL one and queries answer with the JS one. Keep it fixed while a `Roads` draws it: junctions and repeats are placed once, as their tiles arrive. Ways lie 15 cm above it and flanks reach below it, which hides the difference to a terrain mesh that approximates the function, as long as the mesh never rises above it: sink a coarse distant mesh a little with distance. For [@drawcall/terrain](https://github.com/drawcall-ai/terrain/blob/main/packages/terrain/skills/terrain/SKILL.md), read a height grid of the region with its `heights` and sample the same grid in both functions. The TSL one runs in compute passes too: give it the grid as a texture, read with `textureLoad` or at level 0, never as a storage buffer, which those passes have no binding left for.
 
 ## Draw repeats
 

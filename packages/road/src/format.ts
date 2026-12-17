@@ -105,7 +105,7 @@ export const SEGMENT = {
   /** p2x p2z p3x p3z */
   p23: 1,
   /** s0 length way mask */
-  span: 2,
+  stations: 2,
   /** height at u = 0, 0.5, 1; taper (1 when a strip tapers within it) */
   height: 3,
   /** weight of the height against the terrain at u = 0, 0.5, 1; the tile slot that holds it, stamped on loading */
