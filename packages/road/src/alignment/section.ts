@@ -5,8 +5,11 @@ import type { Section, Station, Strip, StripKind } from "../network/types.js";
 
 /** Stands for "no start" and "no end" in a presence window; small enough for f32 to keep its 1 m ramp. */
 export const FAR = 1e6;
-/** An abrupt start or end is a ramp this long, placed so that the strip is whole on the side it is present. */
-const ABRUPT = 0.001;
+/**
+ * An abrupt start or end is a ramp this long, placed so that the strip is whole on the side it is present: more than
+ * two f32 steps at the longest way's stations, so that the GPU's ramp never collapses to a step.
+ */
+export const ABRUPT = 0.005;
 
 /** Strip kinds as the GPU numbers them, with the plate and gore surfaces junctions draw. */
 export const STRIP_KINDS = {

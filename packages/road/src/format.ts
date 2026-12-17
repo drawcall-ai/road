@@ -190,7 +190,7 @@ export function sectionParts(strips: number, extrusions: number): { markings: nu
   return { markings, extrusions: extrusionsAt, size: extrusionsAt + extrusions * SECTION.extrusion };
 }
 
-/** The longest way: the GPU reads stations as f32, which keep a millimetre's ramp up to about 32 km. */
+/** The longest way: the GPU reads stations as f32, whose steps reach 2 mm at 32 km, against abrupt ramps of 5 mm. */
 export const MAX_WAY_LENGTH = 30000;
 /** The most strips a section has: the presence mask is 16 bits of an f32. */
 export const MAX_STRIPS = 16;

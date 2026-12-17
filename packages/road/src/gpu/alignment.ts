@@ -2,7 +2,7 @@ import { float, If, Loop, mix, normalize, select, smoothstep, uint, vec3 } from 
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
 import { PLANE } from "../format.js";
-import { RAISE, STRIP_KINDS } from "../alignment/section.js";
+import { ABRUPT, RAISE, STRIP_KINDS } from "../alignment/section.js";
 import { MARKS } from "../layout/laid.js";
 import { ground, stripOf, styleOf, type Bindings, type SegmentRecord, type WayRecord } from "./records.js";
 import { junctionHeight, junctionNormal, rightOf } from "./junction.js";
@@ -46,8 +46,10 @@ export function bezier([p0, p1, p2, p3]: readonly [V2, V2, V2, V2], u: F): { poi
 export function frameAt(segment: SegmentRecord, u: F) {
   const { point, tangent } = bezier(segment.points, u);
   const s = segment.s0.add(segment.length.mul(u)).toVar();
-  // Widths are sampled 2 mm inside a segment, so that a strip starting or ending abruptly at its end is whole or absent.
-  const sampled = s.add(select(u.lessThan(1e-4), float(0.002), select(u.greaterThan(1 - 1e-4), float(-0.002), float(0))));
+  // Widths are sampled past an abrupt ramp inside a segment, so that a strip starting or ending abruptly at its end is
+  // whole or absent.
+  const inside = 2 * ABRUPT;
+  const sampled = s.add(select(u.lessThan(1e-4), float(inside), select(u.greaterThan(1 - 1e-4), float(-inside), float(0))));
   return { point: point.toVar(), tangent: tangent.toVar(), right: rightOf(tangent).toVar(), s, sampled };
 }
 

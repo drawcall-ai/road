@@ -53,7 +53,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
     const key = tileName(level, x, z);
     let content = contents.get(key);
     if (!content) {
-      content = { level, x, z, origin: [grid.x + (x + 0.5) * size, grid.z + (z + 0.5) * size], segments: [], junctions: [], close: level === grid.leaves };
+      content = { level, x, z, origin: [grid.x + (x + 0.5) * size, grid.z + (z + 0.5) * size], segments: [], junctions: [], leaf: level === grid.leaves };
       contents.set(key, content);
     }
     return content;

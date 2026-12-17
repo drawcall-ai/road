@@ -28,8 +28,8 @@ export interface TileContent {
   origin: [number, number];
   segments: { way: LaidWay; segment: Segment }[];
   junctions: LaidJunction[];
-  /** Whether the level carries what only shows up close: gores, extrusions and repeats. */
-  close: boolean;
+  /** Whether the tile is a leaf, which alone carries gores, extrusions and repeats. */
+  leaf: boolean;
 }
 
 /** What the index records of a tile besides its address. */
@@ -44,7 +44,7 @@ interface TileSummary {
 }
 
 export function encodeTile(content: TileContent, tables: TableBuilder): TileSummary {
-  const { origin, close } = content;
+  const { origin, leaf } = content;
   const [ox, oz] = origin;
   const ways = new Map<LaidWay, number>();
   const sections = new Map<string, number>();
@@ -71,7 +71,7 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
     if (known !== undefined) return known;
     const index = ways.size;
     ways.set(way, index);
-    const section = encodeSection(way, close, tables);
+    const section = encodeSection(way, leaf, tables);
     const key = section.join();
     let offset = sections.get(key);
     if (offset === undefined) {
@@ -105,7 +105,7 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
       if (w > 0) height(segment.height[i] ?? 0);
       if (w < 1) follows = true;
     });
-    if (close) spans(way, segment, local, tables, repeatTotals, spanData);
+    if (leaf) spans(way, segment, local, tables, repeatTotals, spanData);
   });
 
   const junctionData: number[] = [];
@@ -115,7 +115,7 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
     grow(junction.at[0], junction.at[1], junction.reach + FLANK_REACH);
     if (junction.y !== undefined) height(junction.y);
     else follows = true;
-    if (!close || !junction.gore) return;
+    if (!leaf || !junction.gore) return;
     if (junction.gore.pairs.length !== GORE.points) throw new Error(`junction ${junction.id}: a gore has ${GORE.points} pairs of points`);
     goreData.push(local, 0, 0, 0);
     for (const [[ax, az], [bx, bz]] of junction.gore.pairs) goreData.push(ax - ox, az - oz, bx - ox, bz - oz);
@@ -178,10 +178,10 @@ function junctionRecord(junction: LaidJunction, [ox, oz]: [number, number]): num
   return record;
 }
 
-function encodeSection(way: LaidWay, close: boolean, tables: TableBuilder): number[] {
+function encodeSection(way: LaidWay, leaf: boolean, tables: TableBuilder): number[] {
   const { strips, section } = way;
   if (strips.length === 0 || strips.length > MAX_STRIPS) throw new Error(`way ${way.id}: a section has 1 to ${MAX_STRIPS} strips, not ${strips.length}`);
-  const extrusions = close ? (section.extrusions ?? []) : [];
+  const extrusions = leaf ? (section.extrusions ?? []) : [];
   if (extrusions.length > MAX_EXTRUSIONS) throw new Error(`way ${way.id}: a section has at most ${MAX_EXTRUSIONS} extrusions, not ${extrusions.length}`);
   const parts = sectionParts(strips.length, extrusions.length);
   const data = new Array<number>(parts.size * 4).fill(0);
