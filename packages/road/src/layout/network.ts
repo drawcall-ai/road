@@ -103,5 +103,12 @@ export function layNetwork(network: RoadNetwork): LaidNetwork {
     else meetIntersection(laid, junction, around, ways);
     junctions.push(laid);
   }
+  // Junctions closer together than their plates and rings reach would leave nothing of the way between them.
+  network.ways.forEach(({ from, to }, i) => {
+    const { id, start, end, curve } = wayAt(ways, i);
+    const taken = start.trim + end.trim;
+    if (taken > 0.9 * curve.length)
+      throw new Error(`network: way ${id} is too short for the ${taken.toFixed(1)} m its junctions take; move ${from} and ${to} apart`);
+  });
   return { ways, junctions };
 }

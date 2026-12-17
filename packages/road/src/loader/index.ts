@@ -16,7 +16,7 @@ export interface RoadRequest {
  * The bake's version: bump it with any change to what a bake writes, its format or how it lays a network out, which
  * bakes every network again.
  */
-const BAKE = 9;
+const BAKE = 10;
 
 /**
  * Bakes a network once, in Node through @drawcall/cache, into an index and one file per tile, and loads them in

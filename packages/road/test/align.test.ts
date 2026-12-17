@@ -268,5 +268,20 @@ it("throws for intersections closer together than their plates reach", () => {
       { from: "b", to: "bs", section: street({ lanes: 2 }) },
     ],
   };
-  expect(() => align(network)).toThrow(/way link is too short/);
+  expect(() => align(network)).toThrow(/way link is too short .* move a and b apart/);
+});
+
+it("throws for roundabouts closer together than their rings reach", () => {
+  const network: RoadNetwork = {
+    junctions: [
+      { id: "west", at: [0, 0], kind: "roundabout" },
+      { id: "east", at: [25, 0], kind: "roundabout" },
+      { id: "far", at: [300, 0] },
+    ],
+    ways: [
+      { id: "link", from: "west", to: "east", section: street() },
+      { from: "east", to: "far", section: street() },
+    ],
+  };
+  expect(() => align(network)).toThrow(/way link is too short .* move west and east apart/);
 });

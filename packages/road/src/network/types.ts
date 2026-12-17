@@ -81,7 +81,8 @@ export interface Section {
   strips: readonly Strip[];
   /**
    * Where the way's curve runs across the strips, as a boundary index: 0 is the left edge of the first strip, a
-   * fraction lies within a strip (0.5 is the middle of the first). The middle boundary by default.
+   * fraction lies within a strip (0.5 is the middle of the first). The middle of the section by default: a boundary
+   * for an even number of strips, the middle strip's centre for an odd one.
    */
   reference?: number;
   /** The marking on each boundary, `strips.length + 1` of them, left to right; null for none. */

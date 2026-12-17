@@ -110,5 +110,5 @@ export function presence(strips: readonly LaidStrip[], s0: number, s1: number): 
   return mask;
 }
 
-/** The middle boundary, where a section's curve runs by default. */
+/** The middle of a section, where its curve runs by default (see `Section.reference`). */
 export const defaultReference = (section: Section): number => section.reference ?? section.strips.length / 2;
