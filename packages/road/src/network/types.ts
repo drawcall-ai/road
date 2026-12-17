@@ -143,7 +143,9 @@ export interface Extrusion {
   offset?: number;
   /** sRGB hex. */
   color: number;
+  /** 0.6 by default. */
   roughness?: number;
+  /** 0 by default. */
   metalness?: number;
 }
 

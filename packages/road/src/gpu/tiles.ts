@@ -58,14 +58,14 @@ export class TileStore {
     for (const region of ["segments", "junctions", "gores"] as const) this.stampRange(region, 0, this.buffers[region].capacity, NO_TILE);
   }
 
-  /** Copy `file`, a tile's bytes, into the pools; what it lacks if the table, a pool or a repeat's blocks lack room, taking nothing then. */
-  add(file: Uint8Array, origin: readonly [number, number], box: Box3): Resident | Shortage {
+  /** Copy `bytes`, a tile's file, into the pools; what it lacks if the table, a pool or a repeat's blocks lack room, taking nothing then. */
+  add(bytes: Uint8Array, origin: readonly [number, number], box: Box3): Resident | Shortage {
     // Regions are read as f32 in place, which needs 4-byte alignment.
-    const bytes = file.byteOffset % 4 === 0 ? file : file.slice();
-    const words = new Uint32Array(bytes.buffer, bytes.byteOffset, HEADER.words);
+    const aligned = bytes.byteOffset % 4 === 0 ? bytes : bytes.slice();
+    const words = new Uint32Array(aligned.buffer, aligned.byteOffset, HEADER.words);
     const repeats = words[HEADER.repeats] ?? 0;
     if (repeats !== this.repeats.length) throw new Error("Roads: a tile names other repeats than its index");
-    const totals = Array.from(new Uint32Array(bytes.buffer, bytes.byteOffset + HEADER.words * 4, repeats));
+    const totals = Array.from(new Uint32Array(aligned.buffer, aligned.byteOffset + HEADER.words * 4, repeats));
     totals.forEach((total, r) => {
       const repeat = this.repeats[r];
       if (repeat && total > repeat.blockSize) throw new Error(`Roads: a tile places ${total} ${repeat.name} instances, more than its index allows`);
@@ -90,12 +90,12 @@ export class TileStore {
     }
     const ranges = byRegion((region): readonly [number, number] => [starts[region] ?? 0, counts[region]]);
     const resident: Resident = { slot, origin, ranges, blocks, instances: totals, box };
-    let offset = bytes.byteOffset + headerSize(repeats) * 16;
+    let offset = aligned.byteOffset + headerSize(repeats) * 16;
     for (const region of REGIONS) {
       const [start, records] = resident.ranges[region];
       const pool = this.pool(region);
       const floats = records * pool.stride * 4;
-      pool.write(start, new Float32Array(bytes.buffer, offset, floats));
+      pool.write(start, new Float32Array(aligned.buffer, offset, floats));
       offset += floats * 4;
     }
     this.stamp(resident, slot);

@@ -1,6 +1,7 @@
-import type { Frustum, Vector3 } from "three/webgpu";
+import type { Vector3 } from "three/webgpu";
 import type { Terrain } from "../terrain.js";
 import { measure, type TileNode } from "./tree.js";
+import type { View } from "./view.js";
 
 // Which tiles a view draws and which it wants, by replacement refinement: a tile gives way to its children once every
 // one of them the view sees is resident, and draws meanwhile. A tile is refined while its geometric error spans more
@@ -10,16 +11,6 @@ import { measure, type TileNode } from "./tree.js";
 
 /** Screen-space error, in pixels, above which a tile gives way to its children. */
 const MAX_ERROR = 1;
-
-interface View {
-  eye: Vector3;
-  /** Where the camera will be shortly, at its current velocity. */
-  ahead: Vector3;
-  frustum: Frustum;
-  /** Pixels a metre covers one metre away, times Roads.quality; the same at any distance for an orthographic view. */
-  pixels: number;
-  ortho: boolean;
-}
 
 interface Refinement {
   draw: TileNode[];

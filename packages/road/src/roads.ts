@@ -1,16 +1,12 @@
 import {
   Float32BufferAttribute,
-  Frustum,
   Group,
   InstancedBufferGeometry,
-  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   Object3D,
   Renderer,
-  Vector2,
   Vector3,
-  Vector4,
   type Camera,
   type ComputeNode,
   type LoadingManager,
@@ -29,6 +25,7 @@ import { flankMaterial } from "./gpu/flank.js";
 import { extrusionMaterial } from "./gpu/extrusion.js";
 import { tileTree, type TileNode } from "./stream/tree.js";
 import { refine } from "./stream/refine.js";
+import { Views } from "./stream/view.js";
 import { Loads } from "./stream/loads.js";
 import { LoadingItem } from "./stream/item.js";
 
@@ -42,8 +39,6 @@ export interface RoadsOptions {
   manager?: LoadingManager;
 }
 
-/** How far ahead, in seconds of the camera's motion, tiles are wanted. */
-const LOOKAHEAD = 0.8;
 /** How far the camera may move from the repeats' origin before it moves along. */
 const REBASE = 1000;
 
@@ -91,9 +86,7 @@ export class Roads extends Object3D {
   private round = 0;
   private readonly updated = new Set<Camera>();
   private disposed = false;
-  private readonly eye = new Vector3();
-  /** Where each camera was at its last update, and how fast it moves. */
-  private readonly motions = new WeakMap<Camera, { at: Vector3; time: number; velocity: Vector3 }>();
+  private readonly views = new Views();
 
   constructor(index: RoadIndex, options: RoadsOptions = {}) {
     super();
@@ -155,23 +148,8 @@ export class Roads extends Object3D {
     }
     this.updated.add(camera);
     this.updateWorldMatrix(true, false);
-    const toLocal = matrix.copy(this.matrixWorld).invert();
-    const eye = this.eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toLocal);
-    const now = performance.now();
-    let motion = this.motions.get(camera);
-    if (!motion) this.motions.set(camera, (motion = { at: eye.clone(), time: now, velocity: new Vector3() }));
-    const dt = Math.max((now - motion.time) / 1000, 1e-3);
-    motion.velocity.lerp(step.subVectors(eye, motion.at).divideScalar(dt), 0.2);
-    motion.at.copy(eye);
-    motion.time = now;
-    frustum.setFromProjectionMatrix(
-      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.matrixWorld),
-      camera.coordinateSystem,
-      camera.reversedDepth,
-    );
-    const pixels = ((camera.projectionMatrix.elements[5] ?? 1) * drawingHeight(renderer) * Roads.quality) / 2;
-    const ortho = "isOrthographicCamera" in camera && camera.isOrthographicCamera === true;
-    const view = { eye, ahead: ahead.copy(eye).addScaledVector(motion.velocity, LOOKAHEAD), frustum, pixels, ortho };
+    const view = this.views.of(camera, this.matrixWorld, renderer, Roads.quality);
+    const { eye, frustum, pixels, ortho } = view;
     const refinement = refine(this.root, view, this.terrain, this.round);
     this.loads.upload(refinement.want, this.round);
     this.loads.fetch(refinement.want, this.round);
@@ -179,7 +157,7 @@ export class Roads extends Object3D {
       this.store.rebase(flat.set(Math.round(eye.x / 100) * 100, 0, Math.round(eye.z / 100) * 100));
 
     const shown = new Set(refinement.draw);
-    for (const node of this.loads.onGpu) if (node.resident) this.store.show(node.resident, shown.has(node), [eye.x, eye.z]);
+    for (const [node, resident] of this.loads.residents) this.store.show(resident, shown.has(node), [eye.x, eye.z]);
     this.store.commit();
     const { uniforms } = this.buffers;
     uniforms.camera.value.copy(eye);
@@ -221,6 +199,9 @@ export class Roads extends Object3D {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    // Nothing of it draws again, which would build what it freed anew.
+    this.anchor.visible = false;
+    this.sentinel.removeFromParent();
     this.item.end();
     this.loads.dispose();
     this.buffers.dispose();
@@ -271,18 +252,6 @@ export class Roads extends Object3D {
   }
 }
 
-/**
- * The height `renderer` draws at now, which sizes on screen are measured in, as @drawcall/lod measures it: CSS pixels
- * on the canvas, so that a high-density screen draws what a standard one does and pays for its extra pixels only in
- * fill; pixels in a render target, except one the canvas's size, which stands in for it (three's output pass).
- */
-function drawingHeight(renderer: Renderer): number {
-  const target = renderer.getRenderTarget() ?? renderer.getOutputRenderTarget();
-  if (!target) return renderer.getViewport(viewport).w;
-  const standsIn = target !== renderer.getOutputRenderTarget() && target.height === renderer.getDrawingBufferSize(size).y;
-  return target.viewport.w / (standsIn ? renderer.getPixelRatio() : 1);
-}
-
 /** Whether the scene `node` is in is being drawn into a shadow map, whose camera must not cull for the view. */
 function inShadowMap(node: Object3D): boolean {
   for (let at: Object3D | null = node; at; at = at.parent) {
@@ -310,11 +279,4 @@ function sentinel(see: (renderer: unknown) => void): Mesh {
 
 const SENTINEL_MATERIAL = new MeshBasicNodeMaterial();
 
-const matrix = new Matrix4();
-const projection = new Matrix4();
-const frustum = new Frustum();
-const size = new Vector2();
-const viewport = new Vector4();
-const step = new Vector3();
-const ahead = new Vector3();
 const flat = new Vector3();

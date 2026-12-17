@@ -24,8 +24,8 @@ export class Loads {
   private readonly retries = new Map<TileNode, { error: Error; failures: number; from: number }>();
   private round = 0;
   private disposed = false;
-  /** Every tile on the GPU. */
-  readonly onGpu = new Set<TileNode>();
+  /** Every tile on the GPU, and what it holds there. */
+  readonly residents = new Map<TileNode, Resident>();
 
   constructor(
     private readonly index: RoadIndex,
@@ -58,12 +58,12 @@ export class Loads {
       node.state = "loading";
       this.fetching++;
       this.index.load(node.name).then(
-        (data) => {
+        (bytes) => {
           this.fetching--;
           // A fetch landing after the Roads is gone keeps nothing and reports nothing.
           if (this.disposed) return;
           this.retries.delete(node);
-          node.data = data;
+          node.bytes = bytes;
           node.state = "arrived";
           this.fetched.add(node);
         },
@@ -85,23 +85,23 @@ export class Loads {
     for (const node of this.fetched)
       if (node.state === "crowded" && !inUse(node, round)) {
         this.fetched.delete(node);
-        node.data = null;
+        node.bytes = null;
         node.state = "absent";
       }
     const order = [...want.filter((node) => this.fetched.has(node)), ...[...this.fetched].filter((node) => !want.includes(node))];
     let budget = UPLOAD_BYTES;
     for (const node of order) {
       if (budget <= 0) return;
-      const data = node.data;
-      if (!data) continue;
+      const { bytes } = node;
+      if (!bytes) continue;
       // Only a tile a view wanted this round or the last makes room; one that arrived after the views moved on takes
       // free room or none.
       const wanted = node.wanted >= round - 1;
-      let resident = this.store.add(data, node.origin, node.box);
-      while (wanted && !isResident(resident) && this.evict(round, resident)) resident = this.store.add(data, node.origin, node.box);
+      let resident = this.store.add(bytes, node.origin, node.box);
+      while (wanted && !isResident(resident) && this.evict(round, resident)) resident = this.store.add(bytes, node.origin, node.box);
       if (!isResident(resident) && !wanted) {
         this.fetched.delete(node);
-        node.data = null;
+        node.bytes = null;
         node.state = "absent";
         continue;
       }
@@ -113,12 +113,11 @@ export class Loads {
         continue;
       }
       this.fetched.delete(node);
-      node.data = null;
-      budget -= data.byteLength;
-      node.resident = resident;
+      node.bytes = null;
+      budget -= bytes.byteLength;
       node.state = "resident";
       node.used = round;
-      this.onGpu.add(node);
+      this.residents.set(node, resident);
     }
   }
 
@@ -135,21 +134,21 @@ export class Loads {
   private evict(round: number, short: Shortage): boolean {
     const frees = ({ ranges, blocks }: Resident) =>
       short.slot || short.regions.some((region) => ranges[region][1] > 0) || short.repeats.some((r) => (blocks[r] ?? null) !== null);
-    let oldest: TileNode | null = null;
-    for (const node of this.onGpu)
-      if (node.level > 0 && !inUse(node, round) && node.resident && frees(node.resident) && (!oldest || node.used < oldest.used)) oldest = node;
-    if (!oldest?.resident) return false;
-    this.store.remove(oldest.resident);
-    oldest.resident = null;
-    oldest.state = "absent";
-    this.onGpu.delete(oldest);
+    let oldest: [TileNode, Resident] | null = null;
+    for (const [node, resident] of this.residents)
+      if (node.level > 0 && !inUse(node, round) && frees(resident) && (!oldest || node.used < oldest[0].used)) oldest = [node, resident];
+    if (!oldest) return false;
+    const [node, resident] = oldest;
+    this.store.remove(resident);
+    node.state = "absent";
+    this.residents.delete(node);
     return true;
   }
 
   dispose(): void {
     this.disposed = true;
-    for (const node of this.onGpu) if (node.resident) this.store.remove(node.resident);
-    this.onGpu.clear();
+    for (const resident of this.residents.values()) this.store.remove(resident);
+    this.residents.clear();
     this.fetched.clear();
   }
 }

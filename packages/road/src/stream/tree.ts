@@ -1,6 +1,5 @@
 import { Box3, Vector3 } from "three/webgpu";
 import { tileName, type IndexFile } from "../format.js";
-import type { Resident } from "../gpu/tiles.js";
 import type { Terrain } from "../terrain.js";
 
 // The index as a quadtree of tiles, each with its bounds and what streaming knows of it.
@@ -19,8 +18,8 @@ export interface TileNode {
    * use. Failed: its load failed; it is fetched again after a while.
    */
   state: "empty" | "absent" | "loading" | "arrived" | "crowded" | "resident" | "failed";
-  data: Uint8Array | null;
-  resident: Resident | null;
+  /** Its file's bytes, between their arrival and the GPU. */
+  bytes: Uint8Array | null;
   /** The last round a camera's view held it, which keeps it from eviction. */
   used: number;
   /** The last round a camera's view wanted it loaded. */
@@ -46,8 +45,7 @@ export function tileTree(file: IndexFile): TileNode {
       error,
       children: [],
       state: bytes > 0 ? "absent" : "empty",
-      data: null,
-      resident: null,
+      bytes: null,
       used: -1,
       wanted: -1,
       measured: false,
