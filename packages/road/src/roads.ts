@@ -52,8 +52,10 @@ const REBASE = 1000;
  *
  * It draws with WebGPU only, on a device with full WebGPU rather than its compatibility mode, with the first renderer
  * that renders it; it learns of that renderer in its first frame, which draws nothing of it. Shadow maps draw what the
- * camera's view drew: surfaces receive shadows, extrusions cast them. It is drawn relative to the camera, so its
- * positions stay precise far from the origin.
+ * camera's view drew: surfaces receive shadows, extrusions cast them. Any other render nested in one that draws it, as
+ * a reflector's, culls it for its own camera, which the outer render then draws: take the Roads itself off the nested
+ * camera's layers, and its meshes draw what the outer view culled. It is drawn relative to the camera, so its positions
+ * stay precise far from the origin.
  */
 export class Roads extends Object3D {
   /** Multiplies every on-screen size it measures: below 1, coarser tiles and fewer details draw. Lower it as frame times grow. */

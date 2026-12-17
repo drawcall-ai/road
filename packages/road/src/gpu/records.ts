@@ -38,7 +38,7 @@ export function tileOf(bindings: Bindings, slot: U) {
   return { origin: head.xy, shown: head.z, segments: uint(bases.x), ways: uint(bases.y), sections: uint(bases.z), junctions: uint(bases.w) };
 }
 
-export type TileRecord = ReturnType<typeof tileOf>;
+type TileRecord = ReturnType<typeof tileOf>;
 
 /** Segment `slot` of the segment pool, with its tile, and the way and section it belongs to. */
 export function segmentOf(bindings: Bindings, slot: U) {

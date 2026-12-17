@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { align } from "../src/index.js";
+import { align, bakeRoads, street } from "../src/index.js";
 import { layNetwork } from "../src/layout/network.js";
 import { ground, terrain, town } from "./fixtures/town.js";
 
@@ -66,4 +66,27 @@ it("holds a given height at a via point, and follows the terrain between points 
   expect(main.sample(turn, 0, terrain).position.y).toBeCloseTo(12, 3);
   const [x, z] = laid("high").curve.point(100);
   expect(high.sample(100, 0, terrain).position.y).toBeCloseTo(ground(x, z) + 0.15, 2);
+});
+
+it("turns a single way around a roundabout at its end, as a turning circle", () => {
+  const ways = align({
+    junctions: [
+      { id: "a", at: [0, 0] },
+      { id: "b", at: [200, 0], kind: "roundabout", radius: 16 },
+    ],
+    ways: [{ id: "street", from: "a", to: "b", section: street() }],
+  });
+  expect(ways.has("roundabout-b")).toBe(true);
+  expect(ways.get("street")?.drawn[1]).toBeLessThan(190);
+});
+
+it("refuses to bake a way longer than the GPU's stations keep precise", () => {
+  const network = {
+    junctions: [
+      { id: "a", at: [0, 0] as const },
+      { id: "b", at: [31000, 0] as const },
+    ],
+    ways: [{ from: "a", to: "b", section: street() }],
+  };
+  expect(() => bakeRoads(network)).toThrow(/split it at a junction/);
 });

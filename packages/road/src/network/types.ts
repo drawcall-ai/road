@@ -16,7 +16,7 @@ export interface RoadNetwork {
  * like an intersection.
  *
  * - `intersection`: the ways are cut back and a plate of asphalt with rounded corners joins them, six at most.
- * - `roundabout`: a ring of `radius` joins the ways, which are cut back to it.
+ * - `roundabout`: a ring of `radius` joins the ways, which are cut back to it; with one way, a turning circle.
  * - `ramp`: exactly three ways: two through ways and a branch that leaves or joins one of them tangentially, continuing
  *   the outermost strip of the through way it continues, with a hatched gore between it and the other through way.
  * - `turnout`: like `ramp` for tracks: the branch starts at the centre of the outermost strip, with no gore.

@@ -25,7 +25,7 @@ Follow the [cache skill](https://github.com/drawcall-ai/cache/blob/main/packages
 
 ## Lay out ways
 
-A way runs straight between via points and turns at those with a `radius`. Neighbouring turns must fit on the straight between their via points; a turn too wide for its legs throws, naming the via point. Coordinates may span a hundred kilometres: `Roads` draws relative to the camera.
+A way runs straight between via points and turns at those with a `radius`. Neighbouring turns must fit on the straight between their via points; a turn too wide for its legs throws, naming the via point. Coordinates may span a hundred kilometres: `Roads` draws relative to the camera. A way is at most 30 km long; split a longer one at a junction, where two ways meeting head on just continue.
 
 A way follows the terrain until given heights, at its junctions or via points, and between a point with a height and one without it blends from one to the other along the whole leg. Keep a height local by placing via points without heights on either side of it, a few hundred metres away for a bridge. Where a way lies more than 4 m above the ground it draws a bridge deck's edge and underside; lower down it draws an embankment, or a cutting where it lies below the ground.
 
@@ -36,7 +36,7 @@ Ways cross only at junctions or on different levels: two ways crossing on the gr
 The ways near a junction blend onto one surface, so they meet without steps: a plane tilted through the ground around an intersection or roundabout, the ground itself along a ramp or turnout, or a level plane at the junction's `y`. On rough ground, where the ground under an intersection rises above its tilted plane, give it a `y`.
 
 - An intersection cuts its ways back around a plate with rounded corners, joining at most six ways. Two ways meeting head on just continue, so a long way can be split into several.
-- A roundabout lays a ring around a kerbed island and cuts its ways back to it.
+- A roundabout lays a ring around a kerbed island and cuts its ways back to it; with a single way, it is a turning circle.
 - A `ramp` joins exactly three ways: two through ways and a branch leaving or joining one of them. The branch continues the outermost strip of the through way opposite it, so give that way an extra lane ending at the junction for an exit, or starting there for an entry: `motorway({ extra: { from: [-320, -260] } })` widens one in, starting 320 m before its end. A hatched gore opens between the branch and the through way alongside it, which must have nothing outside its lanes until the gore has ended: `motorway({ shoulder: { from: [160, 220] } })` starts its hard shoulder after it. Lay the branch's first via point well off the through way, on the side it leaves to, and give it a `ramp({ side })` for that side. The junction's `branchRadius` sets the curve the branch leaves or joins with.
 - A `turnout` does the same for tracks: the branch continues the outermost track on its side from its middle.
 
@@ -85,7 +85,7 @@ const { surface } = roads.materials;
 if (surface.colorNode) surface.colorNode = surface.colorNode.mul(mix(0.7, 1, roads.nodes.marking));
 ```
 
-Shadow maps draw what the camera's view drew.
+Shadow maps draw what the camera's view drew. Any other render nested in the scene's render, such as a reflector's, culls the `Roads` for its own camera, and the outer view then draws that: take the `Roads` itself, not its meshes, off the nested camera's layers, and its meshes draw what the outer view culled.
 
 ## Stream, steer quality, and capture complete frames
 

@@ -5,7 +5,7 @@ import { segmentsOf } from "../alignment/segments.js";
 import { cuts, detailOf, errorOf, gridOf, keeps, leafCuts, tileSize } from "./pyramid.js";
 import { TableBuilder } from "./tables.js";
 import { encodeTile, midpoint, type TileContent } from "./tile.js";
-import { byKind, KINDS, tileName, type Counts, type IndexFile, type TileEntry, TILE } from "../format.js";
+import { byKind, KINDS, tileName, type Counts, type IndexFile, type TileEntry, TILE, MAX_WAY_LENGTH } from "../format.js";
 import { RoadIndex } from "../loader/road-index.js";
 
 // Baking: the network laid out, cut into the tile pyramid's levels, and written as `index.json` and one GPU-ready file
@@ -28,6 +28,9 @@ export function bakeRoads(network: RoadNetwork): RoadIndex {
 /** `network` baked into named outputs: `index.json` and a file per tile. */
 export function bake(network: RoadNetwork): Record<string, Uint8Array> {
   const laid = layNetwork(network);
+  for (const way of laid.ways)
+    if (way.curve.length > MAX_WAY_LENGTH)
+      throw new Error(`way ${way.id} is ${Math.round(way.curve.length)} m long, longer than ${MAX_WAY_LENGTH} m: split it at a junction`);
   const grid = gridOf(laid);
   const tables = new TableBuilder();
   // Every repeat name first: each tile's header counts instances for all of them.

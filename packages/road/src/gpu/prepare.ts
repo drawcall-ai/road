@@ -109,7 +109,9 @@ export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
 /** The pass setting `repeat`'s live counts, over the same work items as its placing pass. */
 export function livePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
   const work = storage(buffers.work, "uvec4", 0).setName("roadWork").toReadOnly();
-  const live = storage(repeat.liveCounts, "uint", 0).setName("roadRepeatLive");
+  const counts = repeat.clusters[0]?.liveCount.attribute;
+  if (!counts) throw new Error(`Roads: repeat ${repeat.name} has no clusters`);
+  const live = storage(counts, "uint", 0).setName("roadRepeatLive");
   const range = buffers.uniforms.work;
   return Fn(() => {
     If(instanceIndex.lessThan(uint(range.y)), () => {

@@ -25,7 +25,8 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
   const tiles = new TileStore(buffers, repeats);
   const r = repeats.findIndex((repeat) => repeat.name === "lamp");
   const repeat = repeats[r];
-  if (!repeat) throw new Error("no lamps");
+  const cluster = repeat?.clusters[0];
+  if (!repeat || !cluster) throw new Error("no lamps");
   const instancesOf = (node: TileNode) => {
     const bytes = (outputs[node.name] ?? new Uint8Array()).slice();
     return new Uint32Array(bytes.buffer, HEADER.words * 4, repeats.length)[r] ?? 0;
@@ -58,7 +59,7 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
     }
     return {
       matrices: new Float32Array(await gpu.renderer.getArrayBufferAsync(repeat.instanceMatrix)),
-      live: new Uint32Array(await gpu.renderer.getArrayBufferAsync(repeat.liveCounts))[0] ?? 0,
+      live: new Uint32Array(await gpu.renderer.getArrayBufferAsync(cluster.liveCount.attribute))[cluster.liveCount.index] ?? 0,
     };
   };
   const add = (node: TileNode) => {
