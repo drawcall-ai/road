@@ -57,6 +57,11 @@ export class RoadRepeat extends Group<RoadRepeatEventMap> {
     }));
   }
 
+  /** A repeat's instances are its Roads' to place: draw them with what you add to it rather than a clone of it. */
+  override clone(): this {
+    throw new Error(`RoadRepeat ${this.name}: a repeat is not cloned; add what draws its instances to it`);
+  }
+
   /** Free its GPU buffers. */
   dispose(): void {
     this.instanceMatrix.dispose();

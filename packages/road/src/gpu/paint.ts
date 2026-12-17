@@ -29,8 +29,11 @@ const band = (d: F, width: F | number, aa: F): F => {
 /** Cover of dashes `painted` long every `painted + gap` along `s`, starting at 0, for a footprint `aa` along. */
 const dash = (s: F, painted: F | number, gap: F | number, aa: F): F => {
   const period = node(painted).add(gap);
-  const phase = fract(s.div(period)).mul(period);
-  const sharp = band(phase.sub(node(painted).mul(0.5)), painted, aa);
+  // From the nearest dash's middle, so that the period wraps in the middle of a gap, never at a dash's edge.
+  const fromMiddle = fract(s.sub(node(painted).mul(0.5)).div(period).add(0.5))
+    .sub(0.5)
+    .mul(period);
+  const sharp = band(fromMiddle, painted, aa);
   return mix(sharp, node(painted).div(period), smoothstep(period.mul(0.25), period.mul(0.75), aa));
 };
 

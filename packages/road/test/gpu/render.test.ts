@@ -123,3 +123,9 @@ it("draws in a shadow map what the camera's view drew, leaving the view's draws 
   }
   roads.dispose();
 });
+
+it("refuses to be cloned with its scene, saying what to do instead", () => {
+  const roads = new Roads(bakeRoads(town()), { terrain });
+  expect(() => new Scene().add(roads).clone()).toThrow(/make another from the same RoadIndex/);
+  roads.dispose();
+});

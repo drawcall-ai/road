@@ -208,6 +208,15 @@ export class Roads extends Object3D {
     this.item.sync(renderer, camera, this.round, !refinement.complete || this.loads.busy);
   }
 
+  /** A Roads owns its GPU buffers and streams for one renderer: make another from the same RoadIndex instead. */
+  override clone(): this {
+    throw new Error("Roads: a Roads is not cloned; make another from the same RoadIndex");
+  }
+
+  override copy(): this {
+    throw new Error("Roads: a Roads is not copied; make another from the same RoadIndex");
+  }
+
   /** Free its GPU buffers, materials and meshes, its repeats' instances among them. */
   dispose(): void {
     if (this.disposed) return;

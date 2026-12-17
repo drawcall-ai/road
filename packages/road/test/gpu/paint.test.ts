@@ -14,13 +14,16 @@ afterAll(() => gpu.dispose());
 /** A lane 3.5 m wide and 40 m long up to its way's end, as pixels of 10 cm along and 5 cm across. */
 const [LENGTH, WIDTH, PIXELS_ALONG, PIXELS_ACROSS] = [40, 3.5, 400, 70];
 
-/** Paint `stripCover` puts on the lane, driving towards the end when `direction` is 1, read back pixel by pixel. */
-async function paint(direction: 1 | -1) {
+/**
+ * Paint `stripCover` puts on the lane, driving towards the end when `direction` is 1, its stations shifted by `start`,
+ * read back pixel by pixel.
+ */
+async function paint(direction: 1 | -1, start = 0) {
   const tables = new TableBuilder();
   // A solid edge line on its left, a dashed lane line on its right; a stop line behind a zebra crossing at its end.
   const [edge, lane] = [tables.style(markings.edge), tables.style(markings.lane)];
   const styles = storage(new StorageBufferAttribute(new Float32Array(tables.tables.styles.flat()), 4), "vec4", tables.tables.styles.length).toReadOnly();
-  const s = uv().x.mul(LENGTH);
+  const s = uv().x.mul(LENGTH).add(start);
   const x = uv().y.mul(WIDTH);
   // Inside a function, as the surface shader paints.
   const cover = Fn(() =>
@@ -52,7 +55,7 @@ async function paint(direction: 1 | -1) {
   target.dispose();
   /** Cover at the pixel holding station `at` and `across` from the lane's left edge. */
   return (at: number, across: number) => {
-    const column = Math.floor((at / LENGTH) * PIXELS_ALONG);
+    const column = Math.floor(((at - start) / LENGTH) * PIXELS_ALONG);
     // Rows run from the top, where the lane's right edge lies.
     const row = Math.floor((1 - across / WIDTH) * PIXELS_ACROSS);
     return pixels[(row * PIXELS_ALONG + column) * 4] ?? NaN;
@@ -74,4 +77,10 @@ it("paints a lane's boundary lines, and its end markings only towards the end it
   const away = await paint(-1);
   expect(away(LENGTH - 3, 1.475)).toBeCloseTo(1, 2);
   expect(away(LENGTH - 5.95, 1.775)).toBeCloseTo(0, 2);
+});
+
+it("covers a pixel across a dash's start by the share of it the dash takes", async () => {
+  // Pixels 10 cm along, one of them from 8.93 to 9.03 m, across the start of the second dash at 9 m.
+  const shifted = await paint(1, 0.03);
+  expect(shifted(8.98, 3.475)).toBeCloseTo(0.3, 1);
 });

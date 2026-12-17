@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { align, street } from "../src/index.js";
+import { align, motorway, ramp, street, type RoadNetwork } from "../src/index.js";
 import { layNetwork } from "../src/layout/network.js";
 import { ground, terrain, town } from "./fixtures/town.js";
 
@@ -119,4 +119,93 @@ it("lays a turnout's branch just under the track it shares at first, and level w
   expect(through.y - shared.y).toBeCloseTo(0.02, 3);
   const away = branch.sample(150, 0, terrain).position;
   expect(away.y).toBeCloseTo(ground(away.x, away.z) + 0.15, 3);
+});
+
+it("joins an entry ramp and a left exit to the lane edge they continue, with a gore opening behind them", () => {
+  const gapOf = (network: RoadNetwork, junction: string) => {
+    const gore = layNetwork(network).junctions.find(({ id }) => id === junction)?.gore;
+    if (!gore) throw new Error(`junction ${junction} has no gore`);
+    const width = ([[ax, az], [bx, bz]]: readonly [readonly [number, number], readonly [number, number]]) => Math.hypot(ax - bx, az - bz);
+    return [
+      width(
+        gore.pairs[0] ?? [
+          [0, 0],
+          [0, 0],
+        ],
+      ),
+      width(
+        gore.pairs.at(-1) ?? [
+          [0, 0],
+          [0, 0],
+        ],
+      ),
+    ];
+  };
+  // An entry from the right: the ramp ends where the extra lane of the way on starts.
+  const entry: RoadNetwork = {
+    junctions: [
+      { id: "w", at: [-1500, 0] },
+      { id: "entry", at: [0, 0], kind: "ramp" },
+      { id: "e", at: [1500, 0] },
+      { id: "town", at: [-400, 200] },
+    ],
+    ways: [
+      { from: "w", to: "entry", section: motorway({ shoulder: { to: [-220, -160] } }) },
+      { id: "after", from: "entry", to: "e", section: motorway({ extra: { to: [260, 320] } }) },
+      { id: "ramp", from: "town", to: "entry", via: [{ at: [-150, 40], radius: 260 }], section: ramp() },
+    ],
+  };
+  const entered = align(entry);
+  const [joining, after] = [entered.get("ramp"), entered.get("after")];
+  if (!joining || !after) throw new Error("missing ways");
+  const end = joining.sample(joining.drawn[1], 0, terrain).position;
+  const edge = after.sample(0, after.boundaries(0).at(-3) ?? 0, terrain).position;
+  expect(end.distanceTo(edge)).toBeLessThan(0.05);
+  const [entryTip, entryMouth] = gapOf(entry, "entry");
+  expect(entryTip).toBeLessThan(0.01);
+  expect(entryMouth).toBeGreaterThan(2);
+  // An exit to the left of a one-way road, from its leftmost lane.
+  const left: RoadNetwork = {
+    junctions: [
+      { id: "w", at: [-1500, 0] },
+      { id: "x", at: [0, 0], kind: "ramp" },
+      { id: "e", at: [1500, 0] },
+      { id: "far", at: [400, -200] },
+    ],
+    ways: [
+      {
+        id: "in",
+        from: "w",
+        to: "x",
+        section: {
+          strips: [
+            { kind: "lane", width: 3.5, from: [-300, -240] },
+            { kind: "lane", width: 3.5 },
+            { kind: "lane", width: 3.5 },
+          ],
+        },
+      },
+      {
+        from: "x",
+        to: "e",
+        section: {
+          strips: [
+            { kind: "shoulder", width: 2, from: [150, 210] },
+            { kind: "lane", width: 3.5 },
+            { kind: "lane", width: 3.5 },
+          ],
+        },
+      },
+      { id: "ramp", from: "x", to: "far", via: [{ at: [300, -40], radius: 200 }], section: ramp({ side: "left" }) },
+    ],
+  };
+  const exited = align(left);
+  const [leaving, into] = [exited.get("ramp"), exited.get("in")];
+  if (!leaving || !into) throw new Error("missing ways");
+  const start = leaving.sample(0, 0, terrain).position;
+  const inner = into.sample(into.drawn[1], into.boundaries(into.drawn[1])[1] ?? 0, terrain).position;
+  expect(start.distanceTo(inner)).toBeLessThan(0.05);
+  const [leftTip, leftMouth] = gapOf(left, "x");
+  expect(leftTip).toBeLessThan(0.01);
+  expect(leftMouth).toBeGreaterThan(2);
 });

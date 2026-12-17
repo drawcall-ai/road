@@ -98,7 +98,7 @@ export class Buffers {
     frustum: Array.from({ length: 6 }, () => uniform(new Vector4())),
     /** The camera's position less the repeats' origin, which instances are placed relative to. */
     shift: uniform(new Vector3()),
-    /** The first and last work item of a pass. */
+    /** The first work item of a pass, and how many it runs. */
     work: uniform(new Vector4()),
     /** Where the cull pass's segments, junctions and gores end: at each pool's last record taken. */
     regions: uniform(new Vector3()),
