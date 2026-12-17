@@ -38,4 +38,4 @@ Add the [@drawcall/cache](https://github.com/drawcall-ai/cache) Vite plugin to t
 
 The [road skill](https://github.com/drawcall-ai/road/blob/main/packages/road/skills/road/SKILL.md) covers authoring networks, junctions, sections and markings, terrain, repeats, materials and complete frames. It also ships with the package at `skills/road/SKILL.md`.
 
-The [valley example](https://github.com/drawcall-ai/road/tree/main/examples/valley) draws a town, a motorway with an exit and an entry, and an electrified railway under a road bridge over rolling hills, its repeats drawn by @drawcall/lod.
+The [valley example](https://github.com/drawcall-ai/road/tree/main/examples/valley), [live here](https://drawcall-ai.github.io/road/), draws a town of tree-lined avenues and side streets with parked cars, a motorway with guard rails, an exit and an entry, and an electrified railway under a road bridge over rolling hills, its repeats drawn by @drawcall/lod.
