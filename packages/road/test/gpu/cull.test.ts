@@ -38,7 +38,7 @@ it("draws what a resident tile's records hold, and nothing of the records no til
   const { uniforms } = buffers;
   uniforms.camera.value.set(...camera);
   uniforms.pixels.value = 1e6;
-  for (const plane of uniforms.planes) plane.value.set(0, 0, 0, 1);
+  for (const plane of uniforms.frustum) plane.value.set(0, 0, 0, 1);
   const work = tiles.takeWork();
   uniforms.work.value.set(work.planes[0], work.planes[1], 0, 0);
   await gpu.renderer.computeAsync(planesPass(buffers), work.planes[1]);

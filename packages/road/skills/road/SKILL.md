@@ -95,4 +95,4 @@ To capture a complete frame, give the `Roads` a `manager` of its own, shared wit
 
 ## Query positions
 
-`align(network)` lays out a network on the CPU, as the finest tiles draw it: each way's `Alignment` samples its surface at a station and offset, with the frame to place vehicles, trains or signs by, and its strip boundaries give lane centres.
+`align(network)` lays out a network on the CPU, as the finest tiles draw it: each way's `Alignment` samples its surface at a station and offset, with the frame to place vehicles, trains or signs by, and its strip boundaries give lane centres. It needs the network itself, which the cached load keeps out of pages: import the network module where a page queries, and it ships with the page and is laid out there whole.

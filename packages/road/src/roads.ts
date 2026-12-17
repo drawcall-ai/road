@@ -177,7 +177,9 @@ export class Roads extends Object3D {
     uniforms.pixels.value = pixels;
     uniforms.ortho.value = ortho ? 1 : 0;
     uniforms.shift.value.subVectors(eye, this.store.origin);
-    frustum.planes.forEach((plane, i) => uniforms.planes[i]?.value.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant + plane.normal.dot(eye)));
+    frustum.planes.forEach((plane, i) =>
+      uniforms.frustum[i]?.value.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant + plane.normal.dot(eye)),
+    );
 
     const work = this.store.takeWork();
     this.run(this.passes.planes, work.planes);

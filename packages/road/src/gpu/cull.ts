@@ -25,7 +25,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
   const bindings = buffers.compute;
   const lists = storage(buffers.lists, "uint", 0).setName("roadLists");
   const counts = storage(buffers.counts, "uint", 0).setName("roadCounts").toAtomic();
-  const { camera, pixels, ortho, planes } = buffers.uniforms;
+  const { camera, pixels, ortho, frustum } = buffers.uniforms;
   const segmentCount = buffers.segments.capacity;
   const junctionCount = buffers.junctions.capacity;
   const goreCount = buffers.gores.capacity;
@@ -39,7 +39,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
   };
   /** Pixels per metre at a sphere's nearest point; 0 when it lies wholly outside the frustum. */
   const onScreen = (centre: Node<"vec3">, radius: Node<"float">) => {
-    const [first, ...rest] = planes;
+    const [first, ...rest] = frustum;
     if (!first) throw new Error("cull: no frustum planes");
     const inside = dot(first.xyz, centre).add(first.w).greaterThanEqual(radius.negate()).toVar();
     for (const plane of rest) inside.assign(inside.and(dot(plane.xyz, centre).add(plane.w).greaterThanEqual(radius.negate())));

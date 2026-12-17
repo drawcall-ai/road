@@ -28,7 +28,8 @@ export interface Refinement {
   complete: boolean;
 }
 
-const ready = (node: TileNode): boolean => node.state === "resident";
+/** Whether `node` draws all it has. */
+const ready = (node: TileNode): boolean => node.state === "resident" || node.state === "empty";
 /** Whether `node` is as loaded as it will be for now: resident, failed for good, or crowded out until room frees up. */
 const settled = (node: TileNode): boolean => ready(node) || node.state === "failed" || node.state === "crowded";
 

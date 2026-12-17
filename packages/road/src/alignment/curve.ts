@@ -178,7 +178,8 @@ function curveThrough(corners: readonly Corner[], vias: number): PlanCurve {
     const u = direction(previous.at, here.at);
     const v = direction(here.at, next.at);
     const turn = turnAt(u, v, here.radius, here.spiral);
-    const line = Math.hypot(here.at[0] - x, here.at[1] - z) - turn.tangent;
+    // Along the leg, signed: a turn before it may reach past this one's start, or past this point altogether.
+    const line = (here.at[0] - x) * u[0] + (here.at[1] - z) * u[1] - turn.tangent;
     if (line < -1e-6) throw new Error(`planCurve: the turn at (${here.at.join(", ")}) overlaps the one before it: reduce its radius or spiral`);
     push(Math.max(line, 0), 0, 0);
     // Headings accumulate deflections rather than restart from atan2, so they never wrap: cant and Bézier handles read
@@ -201,7 +202,9 @@ function curveThrough(corners: readonly Corner[], vias: number): PlanCurve {
     [x, z] = [here.at[0] + v[0] * turn.tangent, here.at[1] + v[1] * turn.tangent];
   }
   const last = corner(corners, corners.length - 1);
-  push(Math.hypot(last.at[0] - x, last.at[1] - z), 0, 0);
+  const line = (last.at[0] - x) * Math.cos(heading) + (last.at[1] - z) * Math.sin(heading);
+  if (line < -1e-6) throw new Error(`planCurve: the last turn reaches past (${last.at.join(", ")}): reduce its radius or spiral`);
+  push(line, 0, 0);
   return new PlanCurve(pieces, turns);
 }
 

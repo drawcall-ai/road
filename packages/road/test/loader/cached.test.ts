@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 // The Node entry, as the cache plugin loads it.
 import { CachedRoadLoader } from "../../src/node.js";
 import { bake } from "../../src/bake/index.js";
+import { TILE } from "../../src/format.js";
 import { town } from "../fixtures/town.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -25,7 +26,7 @@ it("bakes once in Node, saving the index and every tile, and loads tiles from th
     { [Symbol.for("@drawcall/cache.function")]: "town" },
   );
   const index = await new CachedRoadLoader().loadAsync({ source });
-  const stored = index.file.tiles.filter((tile) => tile[11] > 0);
+  const stored = index.file.tiles.filter((tile) => tile[TILE.bytes] > 0);
   expect(globSync("entries/*/*", { cwd: directory })).toHaveLength(stored.length + 1);
   expect(runs).toBe(1);
 

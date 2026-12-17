@@ -5,7 +5,7 @@ import { segmentsOf } from "../alignment/segments.js";
 import { crossings, detailOf, errorOf, gridOf, keeps, leafCrossings, tileSize } from "./pyramid.js";
 import { TableBuilder } from "./tables.js";
 import { encodeTile, midpoint, type TileContent } from "./tile.js";
-import { byKind, KINDS, tileName, type Counts, type IndexFile, type TileEntry } from "../format.js";
+import { byKind, KINDS, tileName, type Counts, type IndexFile, type TileEntry, TILE } from "../format.js";
 import { RoadIndex } from "../loader/road-index.js";
 
 // Baking: the network laid out, cut into the tile pyramid's levels, and written as `index.json` and one GPU-ready file
@@ -92,14 +92,15 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
       [level, x, z] = [level - 1, x >> 1, z >> 1];
       const name = tileName(level, x, z);
       const parent = entries.get(name) ?? [level, x, z, Infinity, Infinity, -Infinity, -Infinity, null, null, 0, errorOf(grid, level), 0];
-      parent[3] = Math.min(parent[3], entry[3]);
-      parent[4] = Math.min(parent[4], entry[4]);
-      parent[5] = Math.max(parent[5], entry[5]);
-      parent[6] = Math.max(parent[6], entry[6]);
+      parent[TILE.minX] = Math.min(parent[TILE.minX], entry[TILE.minX]);
+      parent[TILE.minZ] = Math.min(parent[TILE.minZ], entry[TILE.minZ]);
+      parent[TILE.maxX] = Math.max(parent[TILE.maxX], entry[TILE.maxX]);
+      parent[TILE.maxZ] = Math.max(parent[TILE.maxZ], entry[TILE.maxZ]);
       // Its heights too: culling a parent culls its children.
-      if (entry[7] !== null) parent[7] = Math.min(parent[7] ?? Infinity, entry[7]);
-      if (entry[8] !== null) parent[8] = Math.max(parent[8] ?? -Infinity, entry[8]);
-      if (entry[9] === 1) parent[9] = 1;
+      const [low, high] = [entry[TILE.low], entry[TILE.high]];
+      if (low !== null) parent[TILE.low] = Math.min(parent[TILE.low] ?? Infinity, low);
+      if (high !== null) parent[TILE.high] = Math.max(parent[TILE.high] ?? -Infinity, high);
+      if (entry[TILE.follows] === 1) parent[TILE.follows] = 1;
       entries.set(name, parent);
     }
   }
@@ -107,8 +108,8 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
   const root = tileName(0, 0, 0);
   if (!entries.has(root)) entries.set(root, [0, 0, 0, grid.x, grid.z, grid.x + grid.size, grid.z + grid.size, null, null, 0, errorOf(grid, 0), 0]);
   const largest = {
-    strips: Math.max(0, ...laid.ways.map((way) => way.strips.length)),
-    extrusions: Math.max(0, ...laid.ways.map((way) => way.section.extrusions?.length ?? 0)),
+    strips: laid.ways.reduce((most, way) => Math.max(most, way.strips.length), 0),
+    extrusions: laid.ways.reduce((most, way) => Math.max(most, way.section.extrusions?.length ?? 0), 0),
   };
   const index: IndexFile = { grid, tiles: [...entries.values()], ...tables.tables, most, largest };
   outputs["index.json"] = new TextEncoder().encode(JSON.stringify(index));

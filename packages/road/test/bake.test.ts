@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { bake } from "../src/bake/index.js";
-import { tileName, type IndexFile } from "../src/format.js";
+import { TILE, tileName, type IndexFile } from "../src/format.js";
 import { tileTree } from "../src/stream/tree.js";
 import { town } from "./fixtures/town.js";
 
@@ -16,7 +16,7 @@ it("writes an index and one file per tile with content, every tile reachable fro
     const file = outputs[tileName(level, x, z)];
     expect(file?.byteLength ?? 0).toBe(bytes);
   }
-  expect(Object.keys(outputs)).toHaveLength(index.tiles.filter((tile) => tile[11] > 0).length + 1);
+  expect(Object.keys(outputs)).toHaveLength(index.tiles.filter((tile) => tile[TILE.bytes] > 0).length + 1);
   expect(index.repeats.map(({ name }) => name).sort()).toEqual(["lamp", "mast", "post", "sleeper"]);
 });
 

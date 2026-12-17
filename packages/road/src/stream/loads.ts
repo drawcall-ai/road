@@ -3,7 +3,7 @@ import { isResident, type Resident, type Shortage, type TileStore } from "../gpu
 import type { TileNode } from "./tree.js";
 
 // Fetching and uploading tiles within a phone's budgets: a few fetches at a time, most wanted first, and about half a
-// megabyte copied to the GPU per round. A round is the updates of each camera drawing the Roads, once; what a view used
+// megabyte copied to the GPU per update. A round is the updates of each camera drawing the Roads, once; what a view used
 // in this round or the last stays. A tile that does not fit takes the room of those no view used for longest; one that
 // does not fit beside what the views use waits, crowded out, while coarser tiles draw.
 
@@ -14,7 +14,8 @@ export class Loads {
   private fetching = 0;
   private warned = false;
   private readonly arrived = new Set<TileNode>();
-  private readonly resident = new Set<TileNode>();
+  /** Every tile on the GPU. */
+  readonly residents = new Set<TileNode>();
   /** The first failure, which `Roads.error` reports. */
   error: Error | undefined;
 
@@ -52,7 +53,7 @@ export class Loads {
   }
 
   /**
-   * Copy arrived tiles to the GPU, those of `want` first, within the round's budget, making room from tiles that no
+   * Copy arrived tiles to the GPU, those of `want` first, within the update's budget, making room from tiles that no
    * view used in `round` or the one before.
    */
   upload(want: readonly TileNode[], round: number): void {
@@ -84,7 +85,7 @@ export class Loads {
       node.resident = resident;
       node.state = "resident";
       node.used = round;
-      this.resident.add(node);
+      this.residents.add(node);
     }
   }
 
@@ -94,29 +95,24 @@ export class Loads {
     this.onFail(error);
   }
 
-  /** Every resident tile. */
-  get residents(): ReadonlySet<TileNode> {
-    return this.resident;
-  }
-
   /** Free the tile no view uses that was used longest ago and frees some of what is short; false if there is none. */
   private evict(round: number, short: Shortage): boolean {
     const frees = ({ ranges, blocks }: Resident) =>
       short.slot || short.kinds.some((kind) => ranges[kind][1] > 0) || short.repeats.some((r) => (blocks[r] ?? null) !== null);
     let oldest: TileNode | null = null;
-    for (const node of this.resident)
+    for (const node of this.residents)
       if (node.level > 0 && !inUse(node, round) && node.resident && frees(node.resident) && (!oldest || node.used < oldest.used)) oldest = node;
     if (!oldest?.resident) return false;
     this.store.remove(oldest.resident);
     oldest.resident = null;
     oldest.state = "absent";
-    this.resident.delete(oldest);
+    this.residents.delete(oldest);
     return true;
   }
 
   dispose(): void {
-    for (const node of this.resident) if (node.resident) this.store.remove(node.resident);
-    this.resident.clear();
+    for (const node of this.residents) if (node.resident) this.store.remove(node.resident);
+    this.residents.clear();
     this.arrived.clear();
   }
 }

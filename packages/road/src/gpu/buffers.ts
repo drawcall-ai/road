@@ -84,7 +84,7 @@ export class Buffers {
     pixels: uniform(1),
     ortho: uniform(0),
     /** The camera's frustum planes, relative to the camera's position. */
-    planes: Array.from({ length: 6 }, () => uniform(new Vector4())),
+    frustum: Array.from({ length: 6 }, () => uniform(new Vector4())),
     /** The camera's position less the repeats' origin, which instances are placed relative to. */
     shift: uniform(new Vector3()),
     /** The first and last work item of a pass. */

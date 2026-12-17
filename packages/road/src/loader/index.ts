@@ -1,7 +1,7 @@
 import { Loader } from "three/webgpu";
 import { CacheEntry } from "@drawcall/cache";
 import type { RoadNetwork } from "../network/types.js";
-import { FORMAT, tileName, type IndexFile } from "../format.js";
+import { FORMAT, type IndexFile, TILE, tileName } from "../format.js";
 import { RoadIndex } from "./road-index.js";
 
 /** Makes the network to bake: plain data, made anew each time it is called. */
@@ -46,11 +46,11 @@ export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
     try {
       const file: IndexFile = JSON.parse(new TextDecoder().decode(await entry.load("index.json")));
       const index = new RoadIndex(file, (name) => entry.load(name));
-      const stored = file.tiles.filter((tile) => tile[11] > 0);
+      const stored = file.tiles.filter((tile) => tile[TILE.bytes] > 0);
       if (this.buildsAll) await Promise.all(stored.map(([level, x, z]) => entry.load(tileName(level, x, z))));
       else {
         // The coarsest tiles with something of their own: the first that draw anything.
-        const coarsest = Math.min(...stored.map(([level]) => level));
+        const coarsest = stored.reduce((least, [level]) => Math.min(least, level), Infinity);
         for (const [level, x, z] of stored) if (level === coarsest) index.prefetch(tileName(level, x, z));
       }
       return index;

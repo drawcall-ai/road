@@ -52,7 +52,7 @@ export interface LaidJunction {
   at: Point;
   /** Height of a level plane; the terrain's plane without. */
   y: number | undefined;
-  /** How far around its centre the terrain is sampled for its plane's slope. */
+  /** How far around its centre its ways meet it: its extent, and how far the terrain is sampled for a tilted plane's slope. */
   reach: number;
   /** An intersection's arms around its plate, ordered by angle; empty for other kinds. */
   plate: PlateArm[];

@@ -48,3 +48,17 @@ it("leaves and reaches its ends on given headings when both turn onto each other
   expect(x).toBeCloseTo(-600, 4);
   expect(z).toBeCloseTo(1300, 4);
 });
+
+it("throws for a turn that reaches past the point after it", () => {
+  expect(() => planCurve([0, 0], [{ at: [1000, 0], radius: 500 }], [1000, 100])).toThrow(/reaches past/);
+  expect(() =>
+    planCurve(
+      [0, 0],
+      [
+        { at: [1000, 0], radius: 500 },
+        { at: [1000, 100], radius: 10 },
+      ],
+      [0, 100],
+    ),
+  ).toThrow(/overlaps/);
+});

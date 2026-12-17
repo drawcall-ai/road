@@ -2,7 +2,21 @@ import { bezierPoint } from "../alignment/bezier.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
 import { surfaceOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
-import { GORE, HEADER, headerSize, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, PLANE, sectionParts, SPAN, type Counts } from "../format.js";
+import {
+  GORE,
+  HEADER,
+  headerSize,
+  JUNCTION,
+  MAX_ARMS,
+  MAX_EXTRUSIONS,
+  MAX_FACES,
+  MAX_STRIPS,
+  PLANE,
+  sectionParts,
+  SPAN,
+  type Counts,
+  SECTION,
+} from "../format.js";
 import { minPixels, pixelsFor } from "./pyramid.js";
 import { FLANK_REACH } from "../terrain.js";
 import type { TableBuilder } from "./tables.js";
@@ -172,7 +186,7 @@ function encodeSection(way: LaidWay, close: boolean, tables: TableBuilder): numb
   const data = new Array<number>(parts.size * 4).fill(0);
   data.splice(0, 4, strips.length, way.reference, extrusions.length, 0);
   strips.forEach((strip, i) => {
-    data.splice((1 + i * 2) * 4, 8, strip.width, strip.a0, strip.a1, strip.b0, strip.b1, STRIP_KINDS[strip.kind], strip.direction, 0);
+    data.splice((1 + i * SECTION.strip) * 4, 8, strip.width, strip.a0, strip.a1, strip.b0, strip.b1, STRIP_KINDS[strip.kind], strip.direction, 0);
   });
   const marks = section.markings ?? [];
   if (marks.length > 0 && marks.length !== strips.length + 1)
@@ -182,7 +196,7 @@ function encodeSection(way: LaidWay, close: boolean, tables: TableBuilder): numb
     if (extrusion.outline.length < 2 || extrusion.outline.length > MAX_FACES + 1) throw new Error(`way ${way.id}: an extrusion has 1 to ${MAX_FACES} faces`);
     const size = Math.max(...extrusion.outline.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
     data.splice(
-      (parts.extrusions + i * 2) * 4,
+      (parts.extrusions + i * SECTION.extrusion) * 4,
       8,
       extrusion.boundary,
       extrusion.offset ?? 0,

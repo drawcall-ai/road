@@ -14,8 +14,11 @@ export interface TileNode {
   origin: readonly [number, number];
   error: number;
   children: TileNode[];
-  /** Crowded: arrived, with no room beside the tiles the view uses. Failed: its load failed, for good. */
-  state: "absent" | "loading" | "arrived" | "crowded" | "resident" | "failed";
+  /**
+   * Empty: nothing of its own to load, above tiles that have. Crowded: arrived, with no room beside the tiles the views
+   * use. Failed: its load failed, for good.
+   */
+  state: "empty" | "absent" | "loading" | "arrived" | "crowded" | "resident" | "failed";
   data: Uint8Array | null;
   resident: Resident | null;
   /** The last round a camera's view held it. */
@@ -40,7 +43,7 @@ export function tileTree(file: IndexFile): TileNode {
       origin: [grid.x + (x + 0.5) * size, grid.z + (z + 0.5) * size],
       error,
       children: [],
-      state: bytes > 0 ? "absent" : "resident",
+      state: bytes > 0 ? "absent" : "empty",
       data: null,
       resident: null,
       used: -1,

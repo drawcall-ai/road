@@ -73,6 +73,9 @@ export type TileEntry = [
   bytes: number,
 ];
 
+/** Where each field of a `TileEntry` sits. */
+export const TILE = { minX: 3, minZ: 4, maxX: 5, maxZ: 6, low: 7, high: 8, follows: 9, error: 10, bytes: 11 } as const;
+
 export const tileName = (level: number, x: number, z: number): string => `tile-${level}-${x}-${z}.bin`;
 
 /** The tile slot stamped into records no loaded tile owns. */
@@ -172,7 +175,7 @@ export const SECTION = {
   head: 0,
   /** width a0 a1 b0, then b1 kind direction */
   strip: 2,
-  /** at offset outlineStart outlineCount, then color roughness metalness size */
+  /** boundary offset outlineStart outlineCount, then color roughness metalness size */
   extrusion: 2,
 } as const;
 
