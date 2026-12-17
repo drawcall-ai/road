@@ -41,11 +41,15 @@ export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       If(arm.lessThan(junction.arms), () => {
         const fillet = filletOf(bindings, junction, entry, arm);
         const point = fillet.at(float(vertexIndex.mod(per).div(6)).add(along).div(FILLET)).toVar();
-        const top = junctionHeight(bindings, junction.bed, junction.plane, junction.centre, point);
-        const bottom = ground(bindings, point).sub(SINK * 2);
+        const top = junctionHeight(bindings, junction.bed, junction.plane, junction.centre, point).toVar();
+        // As a way's flank: a deck's edge high above the ground, else down into it, filled or cut.
+        const above = top.sub(ground(bindings, point)).toVar();
+        const deck = above.greaterThan(DECK_ABOVE);
+        const bottom = select(deck, top.sub(DECK_DEPTH), ground(bindings, point).sub(SINK * 2));
         position.assign(vec3(point.x, mix(top, bottom, across).sub(camera.y), point.y));
         const outward = normalize(point.sub(junction.centre));
         normal.assign(vec3(outward.x, 0, outward.y));
+        part.assign(select(deck, uint(PART.edge), select(above.greaterThanEqual(0), uint(PART.fill), uint(PART.cut))));
       });
     }).Else(() => {
       const right = entry.mod(ENTRY.flanks).equal(1).toVar();

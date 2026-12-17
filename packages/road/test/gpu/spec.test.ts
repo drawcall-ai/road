@@ -91,9 +91,10 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
       expect(Math.abs(s - station)).toBeLessThan(1e-3);
       expect(Math.hypot(x - cpu.x, z - cpu.z)).toBeLessThan(0.01);
       expect(Math.abs(y - cpu.y)).toBeLessThan(0.01);
-      // Normals within a tenth of a degree.
+      // Normals within a fifth of a degree: both take the grade from heights a metre either side, which at a segment's
+      // ends on a steep vertical curve reach one side only.
       const facing = (values[base + 4] ?? 0) * normal.x + (values[base + 5] ?? 0) * normal.y + (values[base + 6] ?? 0) * normal.z;
-      expect(facing).toBeGreaterThan(Math.cos((0.1 * Math.PI) / 180));
+      expect(facing).toBeGreaterThan(Math.cos((0.2 * Math.PI) / 180));
       blended += Number(found.way.end.junction !== null && station > found.way.curve.length - 40);
     });
   }

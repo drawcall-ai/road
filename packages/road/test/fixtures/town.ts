@@ -3,8 +3,8 @@ import type { Node } from "three/webgpu";
 import { motorway, ramp, street, track, type RoadNetwork, type Terrain } from "../../src/index.js";
 
 /**
- * A small network with every junction kind: a crossroads, a roundabout, a motorway exit and a railway turnout, on
- * ground the tests give as a function.
+ * A small network with every junction kind: a crossroads, a roundabout, a motorway exit, a railway turnout and an
+ * intersection on a level deck, on ground the tests give as a function.
  */
 export function town(): RoadNetwork {
   return {
@@ -23,6 +23,11 @@ export function town(): RoadNetwork {
       { id: "switch", at: [0, -800], kind: "turnout" },
       { id: "r2", at: [1200, -800] },
       { id: "siding", at: [600, -650] },
+      // An intersection on a level deck, some 15 m above the ground.
+      { id: "deck", at: [-700, 300], y: 14 },
+      { id: "deckWest", at: [-900, 300] },
+      { id: "deckEast", at: [-500, 300] },
+      { id: "deckSouth", at: [-700, 500] },
     ],
     ways: [
       { id: "high", from: "west", to: "cross", section: street({ lanes: 2 }) },
@@ -36,6 +41,9 @@ export function town(): RoadNetwork {
       { id: "main", from: "r1", to: "switch", via: [{ at: [-600, -820], y: 12 }], section: track({ tracks: 2 }) },
       { id: "onward", from: "switch", to: "r2", section: track({ tracks: 2 }) },
       { id: "branch", from: "switch", to: "siding", section: track() },
+      { from: "deckWest", to: "deck", section: street() },
+      { from: "deck", to: "deckEast", section: street() },
+      { from: "deckSouth", to: "deck", section: street() },
     ],
   };
 }

@@ -18,7 +18,8 @@ const RETRY_MOST = 3600;
 export class Loads {
   private fetching = 0;
   private warned = false;
-  private readonly arrived = new Set<TileNode>();
+  /** Tiles holding their bytes, not yet on the GPU: arrived, or crowded out. */
+  private readonly fetched = new Set<TileNode>();
   /** Each tile failing to load: its first error, its failures, and the round from which it is fetched again. */
   private readonly retries = new Map<TileNode, { error: Error; failures: number; from: number }>();
   private round = 0;
@@ -38,7 +39,7 @@ export class Loads {
 
   /** Whether a tile is on its way: fetching, or arrived and not yet tried. */
   get busy(): boolean {
-    return this.fetching > 0 || [...this.arrived].some((node) => node.state === "arrived");
+    return this.fetching > 0 || [...this.fetched].some((node) => node.state === "arrived");
   }
 
   /** Start fetching the most wanted of `want` that are not yet on their way, within the budget, in `round`. */
@@ -61,7 +62,7 @@ export class Loads {
           this.retries.delete(node);
           node.data = data;
           node.state = "arrived";
-          this.arrived.add(node);
+          this.fetched.add(node);
         },
         (reason: unknown) => {
           this.fetching--;
@@ -77,13 +78,13 @@ export class Loads {
    */
   upload(want: readonly TileNode[], round: number): void {
     // A crowded tile no view uses any more lets go of its bytes; it is fetched again if one needs it.
-    for (const node of this.arrived)
+    for (const node of this.fetched)
       if (node.state === "crowded" && !inUse(node, round)) {
-        this.arrived.delete(node);
+        this.fetched.delete(node);
         node.data = null;
         node.state = "absent";
       }
-    const order = [...want.filter((node) => this.arrived.has(node)), ...[...this.arrived].filter((node) => !want.includes(node))];
+    const order = [...want.filter((node) => this.fetched.has(node)), ...[...this.fetched].filter((node) => !want.includes(node))];
     let budget = UPLOAD_BYTES;
     for (const node of order) {
       if (budget <= 0) return;
@@ -98,7 +99,7 @@ export class Loads {
         this.warned = true;
         continue;
       }
-      this.arrived.delete(node);
+      this.fetched.delete(node);
       node.data = null;
       budget -= data.byteLength;
       node.resident = resident;
@@ -135,7 +136,7 @@ export class Loads {
   dispose(): void {
     for (const node of this.onGpu) if (node.resident) this.store.remove(node.resident);
     this.onGpu.clear();
-    this.arrived.clear();
+    this.fetched.clear();
   }
 }
 
