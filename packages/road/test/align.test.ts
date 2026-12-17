@@ -295,4 +295,14 @@ it("throws for a control on a junction other than an intersection", () => {
     ways: [{ from: "ring", to: "far", section: street() }],
   };
   expect(() => align(network)).toThrow(/ring: only an intersection takes a control/);
+  // Nor does a dead end, two ways meeting head on, or a turnout take markings.
+  const ends = (count: number, junction: Partial<RoadNetwork["junctions"][number]>): RoadNetwork => ({
+    junctions: [{ id: "j", at: [0, 0], ...junction }, ...[-300, 300].slice(0, count).map((x, i) => ({ id: `far${i}`, at: [x, 0] as const }))],
+    ways: [-300, 300].slice(0, count).map((_, i) => ({ from: "j", to: `far${i}`, section: street() })),
+  });
+  expect(() => align(ends(1, { crossings: true }))).toThrow(/j: a dead end takes no control or crossings/);
+  expect(() => align(ends(2, { control: "signals" }))).toThrow(/j: two ways meeting head on continue/);
+  const turnout = town();
+  turnout.junctions = turnout.junctions.map((junction) => (junction.id === "switch" ? { ...junction, crossings: true } : junction));
+  expect(() => align(turnout)).toThrow(/switch: only an intersection or roundabout takes crossings/);
 });

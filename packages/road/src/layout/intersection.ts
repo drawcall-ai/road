@@ -19,6 +19,8 @@ export function meetIntersection(junction: LaidJunction, authored: Junction, arm
     .sort((a, b) => a.angle - b.angle);
   const [first, second] = legs;
   if (legs.length === 2 && first && second && dot(first.arm.away, second.arm.away) < HEAD_ON) {
+    if (authored.control !== undefined || authored.crossings)
+      throw new Error(`junction ${junction.id}: two ways meeting head on continue, and take no control or crossings`);
     for (const { arm, way } of legs) Object.assign(endOf(way, arm.side), { junction, trim: 0, planar: 0, blend: BLEND, flags: 0 });
     return;
   }
