@@ -34,7 +34,7 @@ export function town(): RoadNetwork {
       { id: "out", from: "exit", to: "b", section: motorway({ shoulder: { from: [150, 210] } }) },
       { id: "ramp", from: "exit", to: "rampEnd", via: [{ at: [300, 940], radius: 200 }], section: ramp() },
       { id: "main", from: "r1", to: "switch", via: [{ at: [-600, -820], y: 12 }], section: track({ tracks: 2 }) },
-      { from: "switch", to: "r2", section: track({ tracks: 2 }) },
+      { id: "onward", from: "switch", to: "r2", section: track({ tracks: 2 }) },
       { id: "branch", from: "switch", to: "siding", section: track() },
     ],
   };

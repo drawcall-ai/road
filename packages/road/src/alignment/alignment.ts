@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import { bezierPoint, bezierTangent } from "./bezier.js";
-import { boundaries, RAISE, RING_LIFT, smoothstep, stripWidth, type LaidStrip } from "./section.js";
+import { boundaries, RAISE, RING_LIFT, smoothstep, stripWidth, UNDER, type LaidStrip } from "./section.js";
 import { drawnRange, lagrange, type Segment } from "./segments.js";
 import { MARKS, surfaceOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import type { StripKind } from "../network/types.js";
@@ -123,6 +123,11 @@ export class Alignment {
       normal.lerp(junctionNormal(end.junction, terrain, x, z), w).normalize();
     }
     if (way.ring) height += RING_LIFT;
+    for (const [end, from] of [
+      [way.start, "start"],
+      [way.end, "end"],
+    ] as const)
+      if (end.marks & MARKS.under) height -= UNDER * endWeight(end, s, way.curve.length, from);
     height += raiseOf(kindAt(way.strips, way.reference, s, offset)) * dropOf(way, s);
     const tangent = new Vector3(tx, grade, tz);
     tangent.addScaledVector(normal, -tangent.dot(normal)).normalize();

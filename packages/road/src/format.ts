@@ -6,7 +6,7 @@
 
 /** The tile pyramid: a quadtree over the network's square, from its root at level 0 to its leaves. */
 export interface Grid {
-  /** The root tile's south-west corner (smallest x and z) and size. */
+  /** The root tile's corner of smallest x and z, and its size. */
   x: number;
   z: number;
   size: number;

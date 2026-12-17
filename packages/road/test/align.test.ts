@@ -104,3 +104,19 @@ it("cuts ways meeting nearly head on, with different widths, back no further tha
   expect(kinked(3).get("narrow")?.drawn[0]).toBeCloseTo(straight, 0);
   expect(kinked(-3).get("narrow")?.drawn[0]).toBeCloseTo(straight, 0);
 });
+
+it("lays a turnout's branch just under the track it shares at first, and level with the ground past it", () => {
+  const ways = align(town());
+  const branch = ways.get("branch");
+  const onward = ways.get("onward");
+  if (!branch || !onward) throw new Error("missing tracks");
+  // Where the branch starts, on the middle of the onward track it leaves.
+  const shared = branch.sample(0, 0, terrain).position;
+  const tracks = onward.boundaries(0);
+  const centre = ((tracks[1] ?? 0) + (tracks[2] ?? 0)) / 2;
+  const through = onward.sample(0, centre, terrain).position;
+  expect(Math.hypot(through.x - shared.x, through.z - shared.z)).toBeLessThan(0.05);
+  expect(through.y - shared.y).toBeCloseTo(0.02, 3);
+  const away = branch.sample(150, 0, terrain).position;
+  expect(away.y).toBeCloseTo(ground(away.x, away.z) + 0.15, 3);
+});

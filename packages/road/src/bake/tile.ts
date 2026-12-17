@@ -79,7 +79,9 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
       sections.set(key, offset);
       sectionData.push(...section);
     }
-    const widest = way.strips.reduce((best, strip) => (strip.width > best.width ? strip : best));
+    // Seen from afar, the section draws as one ribbon of its widest paved strip's kind, as a ring draws asphalt.
+    const paved = way.strips.filter(({ kind }) => kind !== "island" && kind !== "verge" && kind !== "median");
+    const widest = (paved.length > 0 ? paved : way.strips).reduce((best, strip) => (strip.width > best.width ? strip : best));
     wayData.push(way.curve.length, offset, widthOf(way), minPixels(way));
     wayData.push(way.start.trim, way.curve.length - way.end.trim, STRIP_KINDS[widest.kind], way.ring ? 1 : 0);
     for (const end of [way.start, way.end]) {

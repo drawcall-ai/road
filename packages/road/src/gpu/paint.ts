@@ -15,7 +15,7 @@ type U = Node<"uint">;
 const node = (value: F | number): F => (typeof value === "number" ? float(value) : value);
 
 /** The share of a pixel `aa` wide around `d` that the band of `width` centred on 0 covers. */
-export const band = (d: F, width: F | number, aa: F): F => {
+const band = (d: F, width: F | number, aa: F): F => {
   const half = node(width).mul(0.5);
   return clamp(
     min(d.add(aa.mul(0.5)), half)
@@ -27,7 +27,7 @@ export const band = (d: F, width: F | number, aa: F): F => {
 };
 
 /** Cover of dashes `painted` long every `painted + gap` along `s`, starting at 0, for a footprint `aa` along. */
-export const dash = (s: F, painted: F | number, gap: F | number, aa: F): F => {
+const dash = (s: F, painted: F | number, gap: F | number, aa: F): F => {
   const period = node(painted).add(gap);
   const phase = fract(s.div(period)).mul(period);
   const sharp = band(phase.sub(node(painted).mul(0.5)), painted, aa);

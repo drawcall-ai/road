@@ -9,7 +9,7 @@ import type { Gore } from "./gore.js";
 // junction; every junction's plane, plate and gore.
 
 /** End markings at a way's end, as bits. */
-export const MARKS = { stop: 1, yield: 2, zebra: 4, arrows: 8, drop: 16 } as const;
+export const MARKS = { stop: 1, yield: 2, zebra: 4, arrows: 8, drop: 16, under: 32 } as const;
 
 /** How a way's end meets its junction. */
 export interface End {
@@ -20,7 +20,10 @@ export interface End {
   /** How far from this end the way lies wholly on the junction's plane, and over how far beyond that it blends back. */
   planar: number;
   blend: number;
-  /** `MARKS` bits: what is painted, and whether raised strips drop to the road at this end. */
+  /**
+   * `MARKS` bits: what is painted, whether raised strips drop to the road at this end, and whether the way lies just
+   * under the one it leaves there, as a turnout's branch does under the track it shares at first.
+   */
   marks: number;
 }
 

@@ -3,7 +3,7 @@ import type { PlanCurve, Tangent } from "../alignment/curve.js";
 import { boundaries, type LaidStrip } from "../alignment/section.js";
 import { cross, dot, endStation, rightOf, type Arm, type Side } from "./arms.js";
 import { goreBetween, type GoreEdge } from "./gore.js";
-import { endOf, fail, wayAt, type LaidJunction, type LaidWay } from "./laid.js";
+import { MARKS, endOf, fail, wayAt, type LaidJunction, type LaidWay } from "./laid.js";
 
 // Ramps and turnouts: two through ways and a branch. The through ways meet on one heading, and the branch leaves (or
 // joins) tangentially, continuing the outermost strip of the through way opposite it: beside it at its inner edge for
@@ -90,6 +90,8 @@ export function meetSplit(junction: LaidJunction, split: Split, ways: readonly L
     planar = junction.gore.length + 15;
   }
   junction.reach = Math.max(10, planar / 2);
-  for (const arm of [split.along, split.opposite, split.branch])
-    Object.assign(endOf(wayAt(ways, arm.way), arm.side), { junction, trim: 0, planar, blend: 40, marks: 0 });
+  for (const arm of [split.along, split.opposite, split.branch]) {
+    const under = arm === split.branch && split.junction.kind === "turnout" ? MARKS.under : 0;
+    Object.assign(endOf(wayAt(ways, arm.way), arm.side), { junction, trim: 0, planar, blend: 40, marks: under });
+  }
 }
