@@ -51,7 +51,7 @@ it("draws roads once the tiles its view needs have arrived", async () => {
   roads.dispose();
 });
 
-it("stops when another renderer draws it, reporting why outside the render, and leaves the first renderer drawing", async () => {
+it("stops when another renderer draws it, reporting why outside the render, and leaves the first renderer able to render", async () => {
   const manager = new LoadingManager();
   const reported: string[] = [];
   manager.onError = (name) => reported.push(name);

@@ -41,11 +41,7 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
     const distance = Math.max(node.box.distanceToPoint(at), 1);
     return (node.error * view.pixels) / (view.ortho ? 1 : distance);
   };
-  /** Want `node`, which the view needs: it is used this round, so no other tile's arrival evicts it. */
-  const want = (node: TileNode, priority: number) => {
-    node.used = round;
-    wanted.push([node, priority]);
-  };
+  const want = (node: TileNode, priority: number) => void wanted.push([node, priority]);
   const visit = (node: TileNode) => {
     measure(node, terrain);
     if (!view.frustum.intersectsBox(node.box)) return;

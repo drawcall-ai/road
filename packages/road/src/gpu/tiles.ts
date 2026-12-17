@@ -54,7 +54,6 @@ export class TileStore {
   ) {
     this.freeBlocks = repeats.map((repeat) => Array.from({ length: repeat.clusters.length }, (_, i) => repeat.clusters.length - 1 - i));
     this.clears = repeats.map(() => []);
-    this.buffers.tiles.array.fill(0);
     // No tile owns a record yet: the cull pass skips them all.
     for (const region of ["segments", "junctions", "gores"] as const) this.stampRange(region, 0, this.buffers[region].capacity, NO_TILE);
   }

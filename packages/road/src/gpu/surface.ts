@@ -14,9 +14,6 @@ import { STRIP_KINDS } from "../alignment/section.js";
 // The road surface: every strip of every drawn segment, every junction plate and gore, pulled from the pools by
 // vertex and instance index, and painted from its station and offset.
 
-/** How far a roundabout's ring lies above the ways it meets, which reach into it. */
-const RING_LIFT = 0.03;
-
 /** TSL nodes of the surface, for the app's own additions to its material (see `Roads.surfaceNodes`). */
 export interface SurfaceNodes {
   /** Metres along the way. */
@@ -70,7 +67,7 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
       const t = mix(left, right, across).toVar();
       const shape = sample(bindings, segment, way, frame, u, t);
       const raise = select(merged, float(0), raiseOf(lay.kind).mul(dropOf(way, frame.s)));
-      position.assign(vec3(shape.at.x, shape.height.add(raise).add(way.ring.mul(RING_LIFT)).sub(camera.y), shape.at.y));
+      position.assign(vec3(shape.at.x, shape.height.add(raise).sub(camera.y), shape.at.y));
       const kind = select(merged, uint(way.mergedKind), uint(lay.kind));
       const flags = kind.bitOr(select(lay.direction.greaterThan(0), uint(16), uint(0))).bitOr(select(merged, uint(32), uint(0)));
       a.assign(vec4(frame.s, t.sub(left), right.sub(left), t));

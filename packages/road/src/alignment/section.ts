@@ -25,6 +25,9 @@ export const STRIP_KINDS = {
   gore: 9,
 } as const satisfies Record<StripKind | "plate" | "gore", number>;
 
+/** How far a roundabout's ring lies above the ways it meets, which reach into it. */
+export const RING_LIFT = 0.03;
+
 /** How far a strip's surface stands above the way's: kerbed sidewalks and islands. */
 export const RAISE: Record<StripKind, number> = { lane: 0, shoulder: 0, cycle: 0, sidewalk: 0.12, median: 0, verge: 0, island: 0.15, track: 0 };
 

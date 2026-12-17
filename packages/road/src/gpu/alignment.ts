@@ -2,7 +2,7 @@ import { float, If, Loop, mix, normalize, select, smoothstep, uint, vec3 } from 
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
 import { PLANE } from "../format.js";
-import { ABRUPT, RAISE, STRIP_KINDS } from "../alignment/section.js";
+import { ABRUPT, RAISE, RING_LIFT, STRIP_KINDS } from "../alignment/section.js";
 import { MARKS } from "../layout/laid.js";
 import { ground, stripOf, styleOf, type Bindings, type SegmentRecord, type WayRecord } from "./records.js";
 import { junctionHeight, junctionNormal, rightOf } from "./junction.js";
@@ -85,7 +85,7 @@ export function sample(bindings: Bindings, segment: SegmentRecord, way: WayRecor
     normal: junctionNormal(bindings, end.mode, end.plane, at),
   });
   const [start, finish] = [meet(way.start), meet(way.end)];
-  const height = mix(mix(own, start.height, wStart), finish.height, wEnd);
+  const height = mix(mix(own, start.height, wStart), finish.height, wEnd).add(way.ring.mul(RING_LIFT));
   const ownNormal = normalize(vec3(right.x.mul(cant).add(tangent.x.mul(grade)).negate(), 1, right.y.mul(cant).add(tangent.y.mul(grade)).negate()));
   const normal = normalize(mix(normalize(mix(ownNormal, start.normal, wStart)), finish.normal, wEnd));
   return { at, height: height.toVar(), normal: normal.toVar(), grade };

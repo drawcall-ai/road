@@ -6,7 +6,8 @@ import type { TileNode } from "./tree.js";
 // megabyte copied to the GPU per update. A round is the updates of each camera drawing the Roads, once; what a view used
 // in this round or the last stays. A tile that does not fit takes the room of those no view used for longest; one that
 // does not fit beside what the views use waits, crowded out, while coarser tiles draw. A tile that fails to load is
-// fetched again after a while, twice as long each time, as a phone's connection may only have dropped for a moment.
+// fetched again after a while, twice as long each time, as a phone's connection may only have dropped for a moment;
+// one no view uses when its wait ends is forgotten, to fail anew if a view needs it later.
 
 const UPLOAD_BYTES = 512 * 1024;
 /** Rounds before a failed tile is fetched again, the first time: about a second at 60 frames a second. */
@@ -30,7 +31,7 @@ export class Loads {
     private readonly onFail: (error: Error) => void,
   ) {}
 
-  /** The error of the first tile still failing to load that a view used since, which `Roads.error` reports. */
+  /** The error of the first tile still failing to load and not yet forgotten, which `Roads.error` reports. */
   get error(): Error | undefined {
     return this.retries.values().next().value?.error;
   }
