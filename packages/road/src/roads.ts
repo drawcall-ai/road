@@ -200,7 +200,7 @@ export class Roads extends Object3D {
     if (this.disposed) return;
     this.disposed = true;
     // Nothing of it draws again, which would build what it freed anew.
-    this.anchor.visible = false;
+    this.hide();
     this.sentinel.removeFromParent();
     this.item.end();
     this.loads.dispose();
@@ -239,12 +239,16 @@ export class Roads extends Object3D {
    * Stop drawing for good, reporting why: as `error`, on the manager, and thrown in a microtask, outside three's render,
    * which a throw inside would leave unable to render again.
    */
+  /** Draw nothing more: its meshes, and what draws its repeats, which hold the instances last placed. */
+  private hide(): void {
+    this.anchor.visible = false;
+    for (const repeat of this.repeats.values()) repeat.visible = false;
+  }
+
   private fail(reason: unknown): void {
     const error = reason instanceof Error ? reason : new Error(String(reason));
     this.failure = error;
-    // Its meshes and what draws its repeats, which hold the instances last placed.
-    this.anchor.visible = false;
-    for (const repeat of this.repeats.values()) repeat.visible = false;
+    this.hide();
     this.item.fail();
     queueMicrotask(() => {
       throw error;

@@ -48,7 +48,10 @@ it("draws roads once the tiles its view needs have arrived", async () => {
     expect(road).toBeGreaterThan(1000);
   }
   expect(roads.error).toBeUndefined();
+  // Disposed while still in the scene, it draws nothing more, nor what draws its repeats.
   roads.dispose();
+  expect([...roads.repeats.values()].every((repeat) => !repeat.visible)).toBe(true);
+  expect(() => gpu.renderer.render(scene, camera)).not.toThrow();
 });
 
 it("stops when another renderer draws it, reporting why outside the render, and leaves the first renderer able to render", async () => {
