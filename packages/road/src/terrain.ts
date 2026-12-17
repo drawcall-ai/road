@@ -8,6 +8,10 @@ import type { Node } from "three/webgpu";
  */
 export interface Terrain {
   height(x: number, z: number): number;
+  /**
+   * The same in TSL, run by compute passes as well as vertex shaders: it may read uniforms and textures, with
+   * `textureLoad` or at an explicit level, but no storage buffer, as the passes take all eight a stage has.
+   */
   heightNode(x: Node<"float">, z: Node<"float">): Node<"float">;
 }
 

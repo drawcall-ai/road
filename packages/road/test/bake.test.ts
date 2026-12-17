@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { bake } from "../src/bake/index.js";
 import { TILE, tileName, type IndexFile } from "../src/format.js";
 import { tileTree } from "../src/stream/tree.js";
+import { street } from "../src/index.js";
 import { town } from "./fixtures/town.js";
 
 const indexOf = (outputs: Record<string, Uint8Array>): IndexFile => JSON.parse(new TextDecoder().decode(outputs["index.json"]));
@@ -30,4 +31,15 @@ it("bakes an empty network into a root that draws nothing", () => {
   const index = indexOf(bake({ junctions: [], ways: [] }));
   expect(tileTree(index).name).toBe(tileName(0, 0, 0));
   expect(index.largest).toEqual({ strips: 0, extrusions: 0 });
+});
+
+it("refuses to bake a way longer than the GPU's stations keep precise", () => {
+  const network = {
+    junctions: [
+      { id: "a", at: [0, 0] as const },
+      { id: "b", at: [31000, 0] as const },
+    ],
+    ways: [{ from: "a", to: "b", section: street() }],
+  };
+  expect(() => bake(network)).toThrow(/split it at a junction/);
 });

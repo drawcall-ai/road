@@ -5,7 +5,7 @@ export { CachedRoadLoader, type RoadRequest, type RoadSource } from "./loader/in
 export type { RoadIndex } from "./loader/road-index.js";
 export { bakeRoads } from "./bake/index.js";
 export { Roads, type RoadsOptions } from "./roads.js";
-export { RoadRepeat, type RepeatCluster, type RoadRepeatEventMap } from "./repeats.js";
+export type { RoadRepeat, RepeatCluster, RoadRepeatEventMap } from "./repeats.js";
 export type { SurfaceNodes } from "./gpu/surface.js";
 export { STRIP_KINDS } from "./alignment/section.js";
 export { align } from "./align.js";

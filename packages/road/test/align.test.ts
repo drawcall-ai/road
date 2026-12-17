@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { align, bakeRoads, street } from "../src/index.js";
+import { align, street } from "../src/index.js";
 import { layNetwork } from "../src/layout/network.js";
 import { ground, terrain, town } from "./fixtures/town.js";
 
@@ -78,15 +78,4 @@ it("turns a single way around a roundabout at its end, as a turning circle", () 
   });
   expect(ways.has("roundabout-b")).toBe(true);
   expect(ways.get("street")?.drawn[1]).toBeLessThan(190);
-});
-
-it("refuses to bake a way longer than the GPU's stations keep precise", () => {
-  const network = {
-    junctions: [
-      { id: "a", at: [0, 0] as const },
-      { id: "b", at: [31000, 0] as const },
-    ],
-    ways: [{ from: "a", to: "b", section: street() }],
-  };
-  expect(() => bakeRoads(network)).toThrow(/split it at a junction/);
 });
