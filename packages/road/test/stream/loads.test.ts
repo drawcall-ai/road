@@ -7,7 +7,7 @@ import { Loads } from "../../src/stream/loads.js";
 import { refine } from "../../src/stream/refine.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import type { Resident, Shortage } from "../../src/gpu/tiles.js";
-import { flatTerrain } from "../../src/index.js";
+import { flatTerrain, street } from "../../src/index.js";
 import { town } from "../fixtures/town.js";
 
 const outputs = bake(town());
@@ -118,6 +118,42 @@ it("forgets the failure of a tile no view holds any more once its wait is over",
   // Rounds later, with no view using it, its failure is forgotten.
   loads.fetch([], 10000);
   expect(loads.error).toBeUndefined();
+});
+
+it("draws the ready children of a tile with nothing of its own while one of them fails", async () => {
+  // Four streets in the corners of an 8 km square: too narrow for the root, which has nothing of its own.
+  const corners = [
+    [-3500, -3500],
+    [3300, -3500],
+    [-3500, 3300],
+    [3300, 3300],
+  ] as const;
+  const sparse = bake({
+    junctions: corners.flatMap(([x, z], i) => [
+      { id: `a${i}`, at: [x, z] as const },
+      { id: `b${i}`, at: [x + 200, z] as const },
+    ]),
+    ways: corners.map((_, i) => ({ from: `a${i}`, to: `b${i}`, section: street() })),
+  });
+  const index: IndexFile = JSON.parse(new TextDecoder().decode(sparse["index.json"]));
+  const root = tileTree(index);
+  expect(root.state).toBe("empty");
+  const [failing, ...others] = root.children;
+  if (!failing || others.length === 0) throw new Error("the root has no children");
+  const loads = new Loads(
+    new RoadIndex(index, async (name) => {
+      if (name === failing.name) throw new Error("offline");
+      return sparse[name] ?? new Uint8Array();
+    }),
+    store(Infinity),
+    () => undefined,
+  );
+  const size = index.grid.size;
+  const at = view([index.grid.x + size / 2, index.grid.z + size / 2], size);
+  // Fine enough to want the root's children, not theirs.
+  at.pixels = 2 / root.error;
+  const refinement = await settle(root, loads, at, 0);
+  expect(refinement.draw.map((node) => node.name).sort()).toEqual(others.map((node) => node.name).sort());
 });
 
 it("makes room from the tiles used longest ago, never from those the view wants", async () => {

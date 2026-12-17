@@ -30,7 +30,7 @@ export const ENTRY = { strips: MAX_STRIPS + 1, flanks: 2, extrusions: MAX_EXTRUS
 export const MERGED = MAX_STRIPS;
 
 /**
- * The indirect draws, in the order of their arguments and list regions: the family of what each draws, and for those
+ * The indirect draws, in the order of their arguments and list ranges: the family of what each draws, and for those
  * along segments, the quads along a segment of its tessellation bucket.
  */
 export const DRAWS = [
@@ -101,7 +101,7 @@ export class Buffers {
     /** The first work item of a pass, and how many it runs. */
     work: uniform(new Vector4()),
     /** Where the cull pass's segments, junctions and gores end: at each pool's last record taken. */
-    regions: uniform(new Vector3()),
+    ends: uniform(new Vector3()),
   };
   /** The pools as render pipelines read them. */
   readonly render: Bindings;

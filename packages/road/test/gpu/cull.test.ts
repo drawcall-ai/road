@@ -1,7 +1,7 @@
 import { afterAll, expect, it } from "vitest";
 import { JUNCTION, SEGMENT, WAY } from "../../src/format.js";
 import { DRAWS } from "../../src/gpu/buffers.js";
-import { cullPass, cullRegions, drawsPass } from "../../src/gpu/cull.js";
+import { cullPass, cullEnds, drawsPass } from "../../src/gpu/cull.js";
 import { planesPass } from "../../src/gpu/prepare.js";
 import type { Resident } from "../../src/gpu/tiles.js";
 import { bakedTown } from "../fixtures/baked.js";
@@ -28,7 +28,7 @@ it("draws what the resident tiles' records hold, and nothing of the records no t
   const work = tiles.takeWork();
   uniforms.work.value.set(work.planes[0], work.planes[1], 0, 0);
   await gpu.renderer.computeAsync(planesPass(buffers), work.planes[1]);
-  await gpu.renderer.computeAsync(cullPass(buffers), cullRegions(buffers));
+  await gpu.renderer.computeAsync(cullPass(buffers), cullEnds(buffers));
   await gpu.renderer.computeAsync(drawsPass(buffers), 1);
   const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
   const drawn = (family: (typeof DRAWS)[number]["family"]) => DRAWS.reduce((sum, draw, d) => sum + (draw.family === family ? (args[d * 4 + 1] ?? 0) : 0), 0);

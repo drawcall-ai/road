@@ -21,11 +21,11 @@ const FLANK_PIXELS = 3;
 /** Size on screen below which an extrusion is left out. */
 const EXTRUSION_PIXELS = 0.5;
 
-/** Bound the cull pass to the records tiles took, as `regions` says; how many work items it runs. */
-export function cullRegions(buffers: Buffers): number {
+/** Bound the cull pass to the records tiles took, as `ends` says; how many work items it runs. */
+export function cullEnds(buffers: Buffers): number {
   const { segments, junctions, gores } = buffers;
   const ends = [segments.end, segments.end + junctions.end, segments.end + junctions.end + gores.end] as const;
-  buffers.uniforms.regions.value.set(...ends);
+  buffers.uniforms.ends.value.set(...ends);
   return Math.max(ends[2], 1);
 }
 
@@ -33,8 +33,8 @@ export function cullPass(buffers: Buffers): ComputeNode {
   const bindings = buffers.compute;
   const lists = storage(buffers.lists, "uint", 0).setName("roadLists");
   const counts = storage(buffers.counts, "uint", 0).setName("roadCounts").toAtomic();
-  const { camera, pixels, ortho, frustum, regions } = buffers.uniforms;
-  const [segmentsEnd, junctionsEnd, goresEnd] = [uint(regions.x), uint(regions.y), uint(regions.z)];
+  const { camera, pixels, ortho, frustum, ends } = buffers.uniforms;
+  const [segmentsEnd, junctionsEnd, goresEnd] = [uint(ends.x), uint(ends.y), uint(ends.z)];
 
   /** Reserve `n` entries of `draw`'s list, returning the first. Lists hold all the resident records can draw (see Buffers). */
   const reserve = (draw: Node<"uint">, n: Node<"uint"> | number) => atomicAdd(counts.element(draw), typeof n === "number" ? uint(n) : n).toVar();

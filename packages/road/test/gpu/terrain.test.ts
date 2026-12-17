@@ -2,7 +2,7 @@ import { afterAll, expect, it, vi } from "vitest";
 import { ivec2, textureLoad, vec2 } from "three/tsl";
 import { DataTexture, FloatType, RedFormat } from "three/webgpu";
 import { DRAWS } from "../../src/gpu/buffers.js";
-import { cullPass, cullRegions, drawsPass } from "../../src/gpu/cull.js";
+import { cullPass, cullEnds, drawsPass } from "../../src/gpu/cull.js";
 import { livePass, placePass, planesPass } from "../../src/gpu/prepare.js";
 import type { Terrain } from "../../src/terrain.js";
 import { headless } from "./renderer.js";
@@ -46,7 +46,7 @@ it("culls and places with a terrain read from a texture", async () => {
       const cluster = repeat.clusters[0];
       if (cluster) lamps += new Uint32Array(await gpu.renderer.getArrayBufferAsync(cluster.liveCount.attribute))[0] ?? 0;
     }
-    await gpu.renderer.computeAsync(cullPass(buffers), cullRegions(buffers));
+    await gpu.renderer.computeAsync(cullPass(buffers), cullEnds(buffers));
     await gpu.renderer.computeAsync(drawsPass(buffers), 1);
     const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
     const strips = DRAWS.reduce((sum, { family }, d) => sum + (family === "strips" ? (args[d * 4 + 1] ?? 0) : 0), 0);
