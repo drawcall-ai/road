@@ -201,7 +201,18 @@ function encodeSection(way: LaidWay, leaf: boolean, tables: TableBuilder): numbe
   const data = new Array<number>(parts.size * 4).fill(0);
   data.splice(SECTION.head * 4, 4, strips.length, way.reference, extrusions.length, 0);
   strips.forEach((strip, i) => {
-    data.splice((1 + i * SECTION.strip) * 4, 8, strip.width, strip.a0, strip.a1, strip.b0, strip.b1, STRIP_KINDS[strip.kind], strip.direction, 0);
+    data.splice(
+      (SECTION.strips + i * SECTION.stripSize) * 4,
+      8,
+      strip.width,
+      strip.a0,
+      strip.a1,
+      strip.b0,
+      strip.b1,
+      STRIP_KINDS[strip.kind],
+      strip.direction,
+      0,
+    );
   });
   const marks = section.markings ?? [];
   if (marks.length > 0 && marks.length !== strips.length + 1)
@@ -211,7 +222,7 @@ function encodeSection(way: LaidWay, leaf: boolean, tables: TableBuilder): numbe
     if (extrusion.outline.length < 2 || extrusion.outline.length > MAX_FACES + 1) throw new Error(`way ${way.id}: an extrusion has 1 to ${MAX_FACES} faces`);
     const size = Math.max(...extrusion.outline.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
     data.splice(
-      (parts.extrusions + i * SECTION.extrusion) * 4,
+      (parts.extrusions + i * SECTION.extrusionSize) * 4,
       8,
       extrusion.boundary,
       extrusion.offset ?? 0,

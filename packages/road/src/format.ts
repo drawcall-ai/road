@@ -170,21 +170,25 @@ export const SPAN = {
   look: 2,
 } as const;
 
-/** A section, variable in size: a header, two vec4s per strip, the boundary marking styles four to a vec4, two vec4s per extrusion. */
+/**
+ * A section, variable in size: a header, the strips, the boundary marking styles four to a vec4, the extrusions. The
+ * offsets of the parts after the strips follow from the count of strips (see `sectionParts`).
+ */
 export const SECTION = {
   /** strips reference extrusions */
   head: 0,
-  /** width a0 a1 b0, then b1 kind direction */
-  strip: 2,
-  /** boundary offset outlineStart outlineCount, then color roughness metalness size */
-  extrusion: 2,
+  /** The first strip: width a0 a1 b0, then b1 kind direction. */
+  strips: 1,
+  stripSize: 2,
+  /** Each extrusion: boundary offset outlineStart outlineCount, then color roughness metalness size. */
+  extrusionSize: 2,
 } as const;
 
 /** vec4s of a section of `strips` strips and `extrusions` extrusions, and where its parts start. */
 export function sectionParts(strips: number, extrusions: number): { markings: number; extrusions: number; size: number } {
-  const markings = 1 + strips * SECTION.strip;
+  const markings = SECTION.strips + strips * SECTION.stripSize;
   const extrusionsAt = markings + Math.ceil((strips + 1) / 4);
-  return { markings, extrusions: extrusionsAt, size: extrusionsAt + extrusions * SECTION.extrusion };
+  return { markings, extrusions: extrusionsAt, size: extrusionsAt + extrusions * SECTION.extrusionSize };
 }
 
 /** The longest way: the GPU reads stations as f32, whose steps reach 2 mm at 32 km, against abrupt ramps of 5 mm. */

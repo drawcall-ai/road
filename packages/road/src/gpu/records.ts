@@ -1,7 +1,7 @@
 import { float, mix, select, smoothstep, step, uint, vec3 } from "three/tsl";
 import type { Node, StorageBufferNode, UniformNode } from "three/webgpu";
 import type { Terrain } from "../terrain.js";
-import { JUNCTION, SECTION, SEGMENT, WAY, sectionParts } from "../format.js";
+import { JUNCTION, SECTION, SEGMENT, WAY } from "../format.js";
 
 // The records of format.ts as the shaders read them from the pools: a segment, its tile, way and section, a junction.
 // Positions come out relative to the camera, through each tile's origin as the tile table holds it for this frame.
@@ -115,24 +115,32 @@ export function junctionOf(bindings: Bindings, index: U) {
 
 export type JunctionRecord = ReturnType<typeof junctionOf>;
 
+/** Where the parts of the section at `section` of `strips` strips start, as `sectionParts` lays them out. */
+const partsOf = (section: U, strips: U) => {
+  const markings = section.add(SECTION.strips).add(strips.mul(SECTION.stripSize));
+  // ceil((strips + 1) / 4) vec4s of marking styles.
+  return { markings, extrusions: markings.add(strips.add(4).div(4)) };
+};
+
 /** Strip `i` of the section at `section`, at station `s`: its width there, kind and travel direction. */
 export function stripOf(bindings: Bindings, section: U, i: U, s: F) {
-  const a = bindings.sections.element(section.add(1).add(i.mul(SECTION.strip))).toVar();
-  const b = bindings.sections.element(section.add(2).add(i.mul(SECTION.strip))).toVar();
+  const first = section.add(SECTION.strips).add(i.mul(SECTION.stripSize));
+  const a = bindings.sections.element(first).toVar();
+  const b = bindings.sections.element(first.add(1)).toVar();
   const width = a.x.mul(smoothstep(a.y, a.z, s)).mul(float(1).sub(smoothstep(a.w, b.x, s)));
   return { width: width.toVar(), kind: b.y, direction: b.z };
 }
 
 /** The marking style of boundary `j` of a section of `strips` strips. */
 export function styleOf(bindings: Bindings, section: U, strips: U, j: U): U {
-  const four = bindings.sections.element(section.add(sectionParts(0, 0).markings).add(strips.mul(SECTION.strip)).add(j.div(4))).toVar();
+  const four = bindings.sections.element(partsOf(section, strips).markings.add(j.div(4))).toVar();
   const k = j.mod(4);
   return uint(select(k.equal(0), four.x, select(k.equal(1), four.y, select(k.equal(2), four.z, four.w))));
 }
 
 /** Extrusion `e` of a section of `strips` strips: where it sits, its outline, and its colour, roughness, metalness and size. */
 export function extrusionOf(bindings: Bindings, section: U, strips: U, e: U) {
-  const record = section.add(sectionParts(0, 0).markings).add(strips.mul(SECTION.strip)).add(strips.add(4).div(4)).add(e.mul(SECTION.extrusion)).toVar();
+  const record = partsOf(section, strips).extrusions.add(e.mul(SECTION.extrusionSize)).toVar();
   const place = bindings.sections.element(record).toVar();
   const look = bindings.sections.element(record.add(1)).toVar();
   return {
