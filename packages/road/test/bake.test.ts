@@ -43,3 +43,15 @@ it("refuses to bake a way longer than the GPU's stations keep precise", () => {
   };
   expect(() => bake(network)).toThrow(/split it at a junction/);
 });
+
+it("refuses a repeat without a positive spacing", () => {
+  const section = street();
+  const network = {
+    junctions: [
+      { id: "a", at: [0, 0] as const },
+      { id: "b", at: [200, 0] as const },
+    ],
+    ways: [{ from: "a", to: "b", section: { ...section, repeats: [{ name: "lamp", spacing: 0, boundary: 1, extent: 6 }] } }],
+  };
+  expect(() => bake(network)).toThrow(/repeat lamp: spacing is a positive number/);
+});

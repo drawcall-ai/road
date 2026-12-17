@@ -40,7 +40,9 @@ export class TableBuilder {
     return start;
   }
 
-  repeat({ name, extent }: Repeat): number {
+  repeat({ name, extent, spacing }: Repeat): number {
+    if (!(spacing > 0) || !Number.isFinite(spacing)) throw new Error(`repeat ${name}: spacing is a positive number of metres, not ${spacing}`);
+    if (!(extent >= 0) || !Number.isFinite(extent)) throw new Error(`repeat ${name}: extent is a number of metres, not ${extent}`);
     let id = this.repeatIds.get(name);
     if (id === undefined) {
       id = this.tables.repeats.length;

@@ -90,6 +90,8 @@ it("fetches a failed tile again after a while, and draws it once it arrives", as
   const later = await settle(root, loads, at, 1001);
   expect(later.draw.some((node) => node.name === flaky)).toBe(true);
   expect(errors.map((error) => error.message)).toEqual(["offline"]);
+  // Loaded, it fails no more.
+  expect(loads.error).toBeUndefined();
 });
 
 it("makes room from the tiles used longest ago, never from those the view wants", async () => {

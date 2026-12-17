@@ -123,8 +123,9 @@ export class Roads extends Object3D {
   }
 
   /**
-   * What went wrong: the first tile that failed to load, whose coarser tiles draw in its place; or what stopped the
-   * Roads drawing, such as a renderer without full WebGPU, which it also throws outside the render.
+   * What went wrong: why the first tile still failing to load failed, whose coarser tiles draw in its place until it
+   * loads; or what stopped the Roads drawing, such as a renderer without full WebGPU, which it also throws outside the
+   * render.
    */
   get error(): Error | undefined {
     return this.failure ?? this.loads.error;

@@ -18,19 +18,22 @@ export class Loads {
   private fetching = 0;
   private warned = false;
   private readonly arrived = new Set<TileNode>();
-  /** Each failed tile's failures, and the round from which it is fetched again. */
-  private readonly retries = new Map<TileNode, { failures: number; from: number }>();
+  /** Each tile failing to load: its first error, its failures, and the round from which it is fetched again. */
+  private readonly retries = new Map<TileNode, { error: Error; failures: number; from: number }>();
   private round = 0;
   /** Every tile on the GPU. */
   readonly onGpu = new Set<TileNode>();
-  /** The first failure, which `Roads.error` reports. */
-  error: Error | undefined;
 
   constructor(
     private readonly index: RoadIndex,
     private readonly store: Pick<TileStore, "add" | "remove">,
     private readonly onFail: (error: Error) => void,
   ) {}
+
+  /** The error of the first tile still failing to load, which `Roads.error` reports. */
+  get error(): Error | undefined {
+    return this.retries.values().next().value?.error;
+  }
 
   /** Whether a tile is on its way: fetching, or arrived and not yet tried. */
   get busy(): boolean {
@@ -101,12 +104,11 @@ export class Loads {
 
   private fail(node: TileNode, error: Error): void {
     node.state = "failed";
-    const failures = (this.retries.get(node)?.failures ?? 0) + 1;
-    this.retries.set(node, { failures, from: this.round + Math.min(RETRY_ROUNDS * 2 ** (failures - 1), RETRY_MOST) });
+    const earlier = this.retries.get(node);
+    const failures = (earlier?.failures ?? 0) + 1;
+    this.retries.set(node, { error: earlier?.error ?? error, failures, from: this.round + Math.min(RETRY_ROUNDS * 2 ** (failures - 1), RETRY_MOST) });
     // A tile reports its first failure only.
-    if (failures > 1) return;
-    this.error ??= error;
-    this.onFail(error);
+    if (!earlier) this.onFail(error);
   }
 
   /** Free the tile no view uses that was used longest ago and frees some of what is short; false if there is none. */

@@ -89,7 +89,7 @@ Shadow maps draw what the camera's view drew. Any other render nested in the sce
 
 ## Stream, steer quality, and capture complete frames
 
-Tiles load as the view needs them, finer where their error would show, while coarser ones draw, paced for a phone. A tile that fails to load leaves its coarser parent drawing, is reported as `roads.error`, and is fetched again after a while, longer each time.
+Tiles load as the view needs them, finer where their error would show, while coarser ones draw, paced for a phone. A tile that fails to load leaves its coarser parent drawing, is reported as `roads.error` until it loads, and is fetched again after a while, longer each time.
 
 Lower `Roads.quality` together with `Lod.quality` as frame times grow, and raise them as they shrink.
 
