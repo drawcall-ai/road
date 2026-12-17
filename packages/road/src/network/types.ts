@@ -15,7 +15,7 @@ export interface RoadNetwork {
  * Where ways meet. Every way starts and ends at one. A junction with one way is a dead end; with two, a joint, drawn
  * like an intersection.
  *
- * - `intersection`: the ways are cut back and a plate of asphalt with rounded corners joins them.
+ * - `intersection`: the ways are cut back and a plate of asphalt with rounded corners joins them, six at most.
  * - `roundabout`: a ring of `radius` joins the ways, which are cut back to it.
  * - `ramp`: exactly three ways: two through ways and a branch that leaves or joins one of them tangentially, continuing
  *   the outermost strip of the through way it continues, with a hatched gore between it and the other through way.

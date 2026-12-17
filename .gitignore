@@ -10,4 +10,4 @@ packages/*/LICENSE
 *.tgz
 
 # The Node loader test saves its tiles here.
-packages/road/test/loader/public/_cache/
+packages/road/test/loader/public/

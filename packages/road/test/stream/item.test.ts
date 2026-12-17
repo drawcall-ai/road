@@ -62,3 +62,21 @@ it("reports a tile's failure without ending the item", async () => {
   await Promise.resolve();
   expect(events).toEqual(["start", "error"]);
 });
+
+it("stays held through renders nested after its update, such as a shadow map's, at 30 frames a second", async () => {
+  const events: string[] = [];
+  const manager = new LoadingManager();
+  manager.itemStart = () => void events.push("start");
+  manager.itemEnd = () => void events.push("end");
+  const renderer = { info: { render: { calls: 0 } } };
+  const item = new LoadingItem("Roads", manager);
+  const camera = {};
+  for (let frame = 0; frame < 6; frame++) {
+    renderer.info.render.calls++;
+    item.sync(renderer, camera, frame, true);
+    // The shadow map renders after the scene's update, within the same frame.
+    renderer.info.render.calls++;
+    await new Promise((resolve) => setTimeout(resolve, 33));
+  }
+  expect(events).toEqual(["start"]);
+});

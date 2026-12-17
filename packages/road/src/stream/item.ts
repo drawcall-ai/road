@@ -34,10 +34,7 @@ export class LoadingItem {
     else this.lacking.delete(camera);
     for (const [view, last] of this.lacking) if (last < round - 1) this.lacking.delete(view);
     this.hold(this.lacking.size > 0);
-    if (this.held && !this.looking) {
-      this.renders = renderer.info.render.calls;
-      this.look(renderer);
-    }
+    if (this.held && !this.looking) this.look(renderer);
   }
 
   /** End the item, until an update finds a view missing tiles again. */
@@ -65,15 +62,20 @@ export class LoadingItem {
     queueMicrotask(() => (held ? manager.itemStart(name) : manager.itemEnd(name)));
   }
 
+  /**
+   * Look a frame's time apart at the renderer's renders: renders since the last look without an update in between end
+   * the item. The first look only counts them, as renders nested in the one that updated it, such as a shadow map's,
+   * come after its update.
+   */
   private look(renderer: Renders): void {
     this.looking = true;
-    this.updated = false;
     const timer: unknown = setTimeout(() => {
       this.looking = false;
       if (!this.held) return;
       const renders = renderer.info.render.calls;
       if (renders !== this.renders && !this.updated) return this.end();
       this.renders = renders;
+      this.updated = false;
       this.look(renderer);
     }, LOOK_MS);
     // A held item must not hold Node.js open.

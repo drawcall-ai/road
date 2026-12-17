@@ -23,8 +23,8 @@ export interface SurfaceNodes {
   station: Node<"float">;
   /** Metres right of the way's curve. */
   offset: Node<"float">;
-  /** The strip's kind, numbered as `STRIP_KINDS`. */
-  strip: Node<"uint">;
+  /** The surface's kind, numbered as `STRIP_KINDS`: a strip's, or a junction's plate or gore. */
+  kind: Node<"uint">;
   /** How much of the pixel is painted, 0 to 1. */
   marking: Node<"float">;
 }
@@ -161,5 +161,5 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
   material.roughnessNode = mix(finishOf(kind).roughness, float(0.6), marking);
   material.metalnessNode = float(0);
   material.normalNode = normalize(transformNormalToView(normal));
-  return { material, nodes: { station: s, offset: t, strip: kind, marking } };
+  return { material, nodes: { station: s, offset: t, kind, marking } };
 }

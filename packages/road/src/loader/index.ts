@@ -45,15 +45,16 @@ export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
     this.manager.itemStart(key);
     try {
       const file: IndexFile = JSON.parse(new TextDecoder().decode(await entry.load("index.json")));
-      const index = new RoadIndex(file, (name) => entry.load(name));
       const stored = file.tiles.filter((tile) => tile[TILE.bytes] > 0);
-      if (this.buildsAll) await Promise.all(stored.map(([level, x, z]) => entry.load(tileName(level, x, z))));
-      else {
-        // The coarsest tiles with something of their own: the first that draw anything.
-        const coarsest = stored.reduce((least, [level]) => Math.min(least, level), Infinity);
-        for (const [level, x, z] of stored) if (level === coarsest) index.prefetch(tileName(level, x, z));
+      const load = (name: string) => entry.load(name);
+      if (this.buildsAll) {
+        await Promise.all(stored.map(([level, x, z]) => load(tileName(level, x, z))));
+        return new RoadIndex(file, load);
       }
-      return index;
+      // The coarsest tiles with something of their own, the first that draw anything, start fetching at once.
+      const coarsest = stored.reduce((least, [level]) => Math.min(least, level), Infinity);
+      const first = stored.filter(([level]) => level === coarsest).map(([level, x, z]) => tileName(level, x, z));
+      return new RoadIndex(file, load, first);
     } catch (error) {
       this.manager.itemError(key);
       throw error;

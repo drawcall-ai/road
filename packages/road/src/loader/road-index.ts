@@ -4,10 +4,19 @@ import type { IndexFile } from "../format.js";
 export class RoadIndex {
   private readonly started = new Map<string, Promise<Uint8Array>>();
 
+  /** `prefetch` names tiles to start fetching now, for the loads that will take them. */
   constructor(
     readonly file: IndexFile,
     private readonly fetchTile: (name: string) => Promise<Uint8Array>,
-  ) {}
+    prefetch: readonly string[] = [],
+  ) {
+    for (const name of prefetch) {
+      const fetching = fetchTile(name);
+      // A failed prefetch fails the load that takes it.
+      fetching.catch(() => undefined);
+      this.started.set(name, fetching);
+    }
+  }
 
   /** The bytes of tile `name`, from a fetch already under way if there is one. */
   load(name: string): Promise<Uint8Array> {
@@ -17,14 +26,5 @@ export class RoadIndex {
       return started;
     }
     return this.fetchTile(name);
-  }
-
-  /** Start fetching tile `name` for a later `load`. */
-  prefetch(name: string): void {
-    if (this.started.has(name)) return;
-    const fetching = this.fetchTile(name);
-    // A failed prefetch fails the load that takes it.
-    fetching.catch(() => undefined);
-    this.started.set(name, fetching);
   }
 }

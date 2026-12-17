@@ -35,7 +35,7 @@ Ways cross only at junctions or on different levels: two ways crossing on the gr
 
 The ways near a junction blend onto one surface, so they meet without steps: a plane tilted through the ground around an intersection or roundabout, the ground itself along a ramp or turnout, or a level plane at the junction's `y`. On rough ground, where the ground under an intersection rises above its tilted plane, give it a `y`.
 
-- An intersection cuts its ways back around a plate with rounded corners. Two ways meeting head on just continue, so a long way can be split into several.
+- An intersection cuts its ways back around a plate with rounded corners, joining at most six ways. Two ways meeting head on just continue, so a long way can be split into several.
 - A roundabout lays a ring around a kerbed island and cuts its ways back to it.
 - A `ramp` joins exactly three ways: two through ways and a branch leaving or joining one of them. The branch continues the outermost strip of the through way opposite it, so give that way an extra lane ending at the junction for an exit, or starting there for an entry: `motorway({ extra: { from: [-320, -260] } })` widens one in, starting 320 m before its end. A hatched gore opens between the branch and the through way alongside it, which must have nothing outside its lanes until the gore has ended: `motorway({ shoulder: { from: [160, 220] } })` starts its hard shoulder after it. Lay the branch's first via point well off the through way, on the side it leaves to, and give it a `ramp({ side })` for that side. The junction's `branchRadius` sets the curve the branch leaves or joins with.
 - A `turnout` does the same for tracks: the branch continues the outermost track on its side from its middle.
@@ -70,11 +70,13 @@ for (const repeat of roads.repeats.values()) {
 }
 ```
 
+The finest tiles, and with them repeats, gores and extrusions, load within about as many metres of the camera as the canvas is CSS pixels tall, at `Roads.quality` 1 and a 55° field of view, where an 8 m mast spans some 8 pixels: draw objects at that size, as a Lod's coarsest level does, rather than expect them farther out.
+
 Model each object standing at its origin, its front along -z and its +x to the way's right; an arm reaching over the way from the right side extends along -x. An `InstancedMesh` with `count` set to `repeat.count` draws every instance and culls nothing, cleared instances at scale 0; prefer a Lod, which culls by cluster and draws only live instances.
 
 ## Materials
 
-Add to `roads.materials` before the first render, since their pipelines compile once and never change as tiles stream. `roads.nodes` gives the surface's station, offset, strip kind and paint coverage for that; wet asphalt darkens, paint less so:
+Add to `roads.materials` before the first render, since their pipelines compile once and never change as tiles stream. `roads.nodes` gives the surface's station, offset, kind and paint coverage for that; wet asphalt darkens, paint less so:
 
 ```ts
 import { mix } from "three/tsl";

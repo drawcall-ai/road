@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const directory = join(root, "public/_cache");
 // @drawcall/cache's project without its plugin: the working directory, its public directory and cache.
 beforeAll(() => void vi.spyOn(process, "cwd").mockReturnValue(root));
-afterAll(() => rm(directory, { recursive: true, force: true }));
+afterAll(() => rm(join(root, "public"), { recursive: true, force: true }));
 
 it("bakes once in Node, saving the index and every tile, and loads tiles from the cache after", async () => {
   let runs = 0;
