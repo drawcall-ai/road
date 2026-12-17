@@ -16,7 +16,7 @@ export interface TileNode {
   children: TileNode[];
   /**
    * Empty: nothing of its own to load, above tiles that have. Crowded: arrived, with no room beside the tiles the views
-   * use. Failed: its load failed, for good.
+   * use. Failed: its load failed; it is fetched again after a while.
    */
   state: "empty" | "absent" | "loading" | "arrived" | "crowded" | "resident" | "failed";
   data: Uint8Array | null;

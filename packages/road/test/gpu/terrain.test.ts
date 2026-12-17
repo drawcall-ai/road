@@ -49,7 +49,7 @@ it("culls and places with a terrain read from a texture", async () => {
     await gpu.renderer.computeAsync(cullPass(buffers), cullRegions(buffers));
     await gpu.renderer.computeAsync(drawsPass(buffers), 1);
     const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
-    const strips = DRAWS.reduce((sum, { kind }, d) => sum + (kind === "strips" ? (args[d * 4 + 1] ?? 0) : 0), 0);
+    const strips = DRAWS.reduce((sum, { family }, d) => sum + (family === "strips" ? (args[d * 4 + 1] ?? 0) : 0), 0);
     expect(strips).toBeGreaterThan(0);
     expect(lamps).toBeGreaterThan(0);
     expect(errors).not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { byKind, GORE, HEADER, headerSize, JUNCTION, KINDS, NO_TILE, SEGMENT, SPAN, type Kind } from "../format.js";
+import { byRegion, GORE, HEADER, headerSize, JUNCTION, REGIONS, NO_TILE, SEGMENT, SPAN, type Region } from "../format.js";
 import { Vector3, type Box3 } from "three/webgpu";
 import type { RoadRepeat } from "../repeats.js";
 import { MAX_TILES, type Buffers } from "./buffers.js";
@@ -14,7 +14,7 @@ export interface Resident {
   slot: number;
   /** Its origin in the Roads' space. */
   origin: readonly [number, number];
-  ranges: Record<Kind, readonly [start: number, records: number]>;
+  ranges: Record<Region, readonly [start: number, records: number]>;
   /** The block of each repeat it placed instances in, by repeat. */
   blocks: (number | null)[];
   /** Instances per repeat, by repeat. */
@@ -26,10 +26,10 @@ export interface Resident {
 /** Work items one pass runs, as uvec4s. */
 type Items = number[];
 
-/** What a tile could not get: a slot of the tile table, records of some kinds, or a block of some repeats, by index. */
+/** What a tile could not get: a slot of the tile table, records of some regions, or a block of some repeats, by index. */
 export interface Shortage {
   slot: boolean;
-  kinds: Kind[];
+  regions: Region[];
   repeats: number[];
 }
 
@@ -56,7 +56,7 @@ export class TileStore {
     this.clears = repeats.map(() => []);
     this.buffers.tiles.array.fill(0);
     // No tile owns a record yet: the cull pass skips them all.
-    for (const kind of ["segments", "junctions", "gores"] as const) this.stampRange(kind, 0, this.buffers[kind].capacity, NO_TILE);
+    for (const region of ["segments", "junctions", "gores"] as const) this.stampRange(region, 0, this.buffers[region].capacity, NO_TILE);
   }
 
   /** Copy `file`, a tile's bytes, into the pools; what it lacks if the table, a pool or a repeat's blocks lack room, taking nothing then. */
@@ -71,30 +71,30 @@ export class TileStore {
       const repeat = this.repeats[r];
       if (repeat && total > repeat.blockSize) throw new Error(`Roads: a tile places ${total} ${repeat.name} instances, more than its index allows`);
     });
-    const counts = byKind((kind) => words[HEADER[kind]] ?? 0);
+    const counts = byRegion((region) => words[HEADER[region]] ?? 0);
     const slot = this.freeSlots.pop();
-    const starts = byKind((kind) => this.pool(kind).take(counts[kind]));
+    const starts = byRegion((region) => this.pool(region).take(counts[region]));
     const blocks = totals.map((total, r) => (total > 0 ? (this.freeBlocks[r]?.pop() ?? null) : null));
     const shortage: Shortage = {
       slot: slot === undefined,
-      kinds: KINDS.filter((kind) => starts[kind] === null),
+      regions: REGIONS.filter((region) => starts[region] === null),
       repeats: totals.flatMap((total, r) => (total > 0 && blocks[r] === null ? [r] : [])),
     };
-    if (slot === undefined || shortage.kinds.length > 0 || shortage.repeats.length > 0) {
-      for (const kind of KINDS) {
-        const start = starts[kind];
-        if (start !== null) this.pool(kind).give(start, counts[kind]);
+    if (slot === undefined || shortage.regions.length > 0 || shortage.repeats.length > 0) {
+      for (const region of REGIONS) {
+        const start = starts[region];
+        if (start !== null) this.pool(region).give(start, counts[region]);
       }
       blocks.forEach((block, r) => block !== null && this.freeBlocks[r]?.push(block));
       if (slot !== undefined) this.freeSlots.push(slot);
       return shortage;
     }
-    const ranges = byKind((kind): readonly [number, number] => [starts[kind] ?? 0, counts[kind]]);
+    const ranges = byRegion((region): readonly [number, number] => [starts[region] ?? 0, counts[region]]);
     const resident: Resident = { slot, origin, ranges, blocks, instances: totals, box };
     let offset = bytes.byteOffset + headerSize(repeats) * 16;
-    for (const kind of KINDS) {
-      const [start, records] = resident.ranges[kind];
-      const pool = this.pool(kind);
+    for (const region of REGIONS) {
+      const [start, records] = resident.ranges[region];
+      const pool = this.pool(region);
       const floats = records * pool.stride * 4;
       pool.write(start, new Float32Array(bytes.buffer, offset, floats));
       offset += floats * 4;
@@ -146,7 +146,7 @@ export class TileStore {
   /** Free what `resident` took; its repeats' blocks are cleared before anything is placed in them again. */
   remove(resident: Resident): void {
     this.stamp(resident, NO_TILE);
-    for (const kind of KINDS) this.pool(kind).give(...resident.ranges[kind]);
+    for (const region of REGIONS) this.pool(region).give(...resident.ranges[region]);
     this.buffers.tiles.array.fill(0, resident.slot * TILE_STRIDE * 4, (resident.slot + 1) * TILE_STRIDE * 4);
     this.freeSlots.push(resident.slot);
     resident.blocks.forEach((block, r) => {
@@ -206,17 +206,17 @@ export class TileStore {
   }
 
   private stamp(resident: Resident, value: number): void {
-    for (const kind of ["segments", "junctions", "gores"] as const) this.stampRange(kind, ...resident.ranges[kind], value);
+    for (const region of ["segments", "junctions", "gores"] as const) this.stampRange(region, ...resident.ranges[region], value);
   }
 
-  /** Stamp `value` as the owning tile slot of `kind`'s records [start, start + records). */
-  private stampRange(kind: "segments" | "junctions" | "gores", start: number, records: number, value: number): void {
-    const at = { segments: SEGMENT.weight * 4 + 3, junctions: JUNCTION.head * 4 + 3, gores: GORE.head * 4 + 2 }[kind];
-    this.buffers[kind].stamp(start, records, at, value);
+  /** Stamp `value` as the owning tile slot of `region`'s records [start, start + records). */
+  private stampRange(region: "segments" | "junctions" | "gores", start: number, records: number, value: number): void {
+    const at = { segments: SEGMENT.weight * 4 + 3, junctions: JUNCTION.head * 4 + 3, gores: GORE.head * 4 + 2 }[region];
+    this.buffers[region].stamp(start, records, at, value);
   }
 
-  private pool(kind: Kind): Pool {
-    return this.buffers[kind];
+  private pool(region: Region): Pool {
+    return this.buffers[region];
   }
 }
 

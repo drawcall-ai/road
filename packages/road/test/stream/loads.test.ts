@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { Frustum, Matrix4, Vector3 } from "three/webgpu";
 import { bake } from "../../src/bake/index.js";
-import { byKind, type IndexFile } from "../../src/format.js";
+import { byRegion, tileName, type IndexFile } from "../../src/format.js";
 import { RoadIndex } from "../../src/loader/road-index.js";
 import { Loads } from "../../src/stream/loads.js";
 import { refine } from "../../src/stream/refine.js";
@@ -19,8 +19,8 @@ function store(room: number) {
   return {
     held,
     add(_: Uint8Array, origin: readonly [number, number], box: Resident["box"]): Resident | Shortage {
-      if (held.size >= room) return { slot: true, kinds: [], repeats: [] };
-      const resident: Resident = { slot: held.size, origin, ranges: byKind(() => [0, 0] as const), blocks: [], instances: [], box };
+      if (held.size >= room) return { slot: true, regions: [], repeats: [] };
+      const resident: Resident = { slot: held.size, origin, ranges: byRegion(() => [0, 0] as const), blocks: [], instances: [], box };
       held.add(resident);
       return resident;
     },
@@ -41,7 +41,7 @@ async function settle(root: TileNode, loads: Loads, at: ReturnType<typeof view>,
   for (let frame = from; frame < from + 200; frame++) {
     const refinement = refine(root, at, flatTerrain, frame);
     loads.upload(refinement.want, frame);
-    loads.fetch(refinement.want);
+    loads.fetch(refinement.want, frame);
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (refinement.complete && !loads.busy) return refinement;
   }
@@ -66,6 +66,30 @@ it("draws the parent of a tile that fails to load, settles, and reports the fail
   expect(refinement.draw.some((node) => node.name === failing)).toBe(false);
   const parent = `tile-${leaf[0] - 1}-${leaf[1] >> 1}-${leaf[2] >> 1}.bin`;
   expect(refinement.draw.some((node) => node.name === parent)).toBe(true);
+});
+
+it("fetches a failed tile again after a while, and draws it once it arrives", async () => {
+  const root = tileTree(file);
+  const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
+  if (!leaf) throw new Error("no leaf");
+  const flaky = tileName(leaf[0], leaf[1], leaf[2]);
+  let offline = true;
+  const index = new RoadIndex(file, async (name) => {
+    if (name === flaky && offline) throw new Error("offline");
+    return outputs[name] ?? new Uint8Array();
+  });
+  const errors: Error[] = [];
+  const loads = new Loads(index, store(Infinity), (error) => errors.push(error));
+  const size = file.grid.size;
+  const at = view([file.grid.x + size / 2, file.grid.z + size / 2], size);
+  const first = await settle(root, loads, at, 0);
+  expect(first.draw.some((node) => node.name === flaky)).toBe(false);
+  offline = false;
+  // Rounds later, the failed tile is fetched again.
+  loads.fetch([], 1000);
+  const later = await settle(root, loads, at, 1001);
+  expect(later.draw.some((node) => node.name === flaky)).toBe(true);
+  expect(errors.map((error) => error.message)).toEqual(["offline"]);
 });
 
 it("makes room from the tiles used longest ago, never from those the view wants", async () => {
@@ -107,7 +131,7 @@ it("draws coarser tiles while the tiles a view needs do not fit, fetches each on
     for (let frame = 200; frame < 260; frame++) {
       const later = refine(root, at, flatTerrain, frame);
       loads.upload(later.want, frame);
-      loads.fetch(later.want);
+      loads.fetch(later.want, frame);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     expect([...fetched.values()].every((times) => times === 1)).toBe(true);
@@ -137,13 +161,13 @@ it("frees, for an arrival short of a repeat's blocks, one tile holding a block o
       const r = repeatOf.get(data);
       if (r !== undefined && blocks.get(r) === 0) {
         short = r;
-        return { slot: false, kinds: [], repeats: [r] };
+        return { slot: false, regions: [], repeats: [r] };
       }
       if (r !== undefined) blocks.set(r, (blocks.get(r) ?? 0) - 1);
       const resident: Resident = {
         slot: held.size,
         origin,
-        ranges: byKind(() => [0, 0] as const),
+        ranges: byRegion(() => [0, 0] as const),
         blocks: [r === 0 ? 0 : null, r === 1 ? 0 : null],
         instances: [],
         box,
@@ -195,7 +219,7 @@ it("keeps what each of two cameras uses, fetching nothing again once both views 
       for (const at of views) {
         const refinement = refine(root, at, flatTerrain, round);
         loads.upload(refinement.want, round);
-        loads.fetch(refinement.want);
+        loads.fetch(refinement.want, round);
       }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }

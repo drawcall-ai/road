@@ -2,7 +2,7 @@ import { Loader } from "three/webgpu";
 import { CacheEntry } from "@drawcall/cache";
 import type { RoadNetwork } from "../network/types.js";
 import { FORMAT, type IndexFile, TILE, tileName } from "../format.js";
-import { RoadIndex } from "./road-index.js";
+import { FETCHES, RoadIndex } from "./road-index.js";
 
 /** Makes the network to bake: plain data, made anew each time it is called. */
 export type RoadSource = () => RoadNetwork | Promise<RoadNetwork>;
@@ -14,8 +14,8 @@ export interface RoadRequest {
 
 /**
  * Bakes a network once, in Node through @drawcall/cache, into an index and one file per tile, and loads them in
- * browsers: the index at once and the coarsest tile with it, the other tiles as a `Roads` streams them. A tile the
- * cache lacks fails its load.
+ * browsers: the index at once and the coarsest tiles with it when they are few, the other tiles as a `Roads` streams
+ * them. A tile the cache lacks fails its load.
  */
 export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
   /** Whether each load requests every output, as the cache plugin warms loads in Node, so that none is pruned. */
@@ -51,10 +51,11 @@ export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
         await Promise.all(stored.map(([level, x, z]) => load(tileName(level, x, z))));
         return new RoadIndex(file, load);
       }
-      // The coarsest tiles with something of their own, the first that draw anything, start fetching at once.
+      // The coarsest tiles with something of their own, the first that draw anything, start fetching at once if they
+      // are as few as a Roads fetches at a time; more of them are the Roads' to choose from.
       const coarsest = stored.reduce((least, [level]) => Math.min(least, level), Infinity);
       const first = stored.filter(([level]) => level === coarsest).map(([level, x, z]) => tileName(level, x, z));
-      return new RoadIndex(file, load, first);
+      return new RoadIndex(file, load, first.length <= FETCHES ? first : []);
     } catch (error) {
       this.manager.itemError(key);
       throw error;

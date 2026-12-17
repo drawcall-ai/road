@@ -1,7 +1,7 @@
 import { IndirectStorageBufferAttribute, StorageBufferAttribute, Vector3, Vector4 } from "three/webgpu";
 import { storage, uniform } from "three/tsl";
 import type { IndexFile } from "../format.js";
-import { GORE, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, SEGMENT, SPAN, WAY, type Kind } from "../format.js";
+import { GORE, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, SEGMENT, SPAN, WAY, type Region } from "../format.js";
 import type { Terrain } from "../terrain.js";
 import { Pool } from "./pool.js";
 import { TILE_STRIDE, type Bindings } from "./records.js";
@@ -30,30 +30,30 @@ export const ENTRY = { strips: MAX_STRIPS + 1, flanks: 2, extrusions: MAX_EXTRUS
 export const MERGED = MAX_STRIPS;
 
 /**
- * The indirect draws, in the order of their arguments and list regions: what each draws, and for those along segments,
- * the quads along a segment of its tessellation bucket.
+ * The indirect draws, in the order of their arguments and list regions: the family of what each draws, and for those
+ * along segments, the quads along a segment of its tessellation bucket.
  */
 export const DRAWS = [
-  { name: "strips0", kind: "strips", quads: QUADS[0] },
-  { name: "strips1", kind: "strips", quads: QUADS[1] },
-  { name: "strips2", kind: "strips", quads: QUADS[2] },
-  { name: "flanks0", kind: "flanks", quads: QUADS[0] },
-  { name: "flanks1", kind: "flanks", quads: QUADS[1] },
-  { name: "flanks2", kind: "flanks", quads: QUADS[2] },
-  { name: "extrusions0", kind: "extrusions", quads: QUADS[0] },
-  { name: "extrusions1", kind: "extrusions", quads: QUADS[1] },
-  { name: "extrusions2", kind: "extrusions", quads: QUADS[2] },
-  { name: "plates", kind: "plates", quads: 1 },
-  { name: "skirts", kind: "skirts", quads: 1 },
-  { name: "gores", kind: "gores", quads: 1 },
+  { name: "strips0", family: "strips", quads: QUADS[0] },
+  { name: "strips1", family: "strips", quads: QUADS[1] },
+  { name: "strips2", family: "strips", quads: QUADS[2] },
+  { name: "flanks0", family: "flanks", quads: QUADS[0] },
+  { name: "flanks1", family: "flanks", quads: QUADS[1] },
+  { name: "flanks2", family: "flanks", quads: QUADS[2] },
+  { name: "extrusions0", family: "extrusions", quads: QUADS[0] },
+  { name: "extrusions1", family: "extrusions", quads: QUADS[1] },
+  { name: "extrusions2", family: "extrusions", quads: QUADS[2] },
+  { name: "plates", family: "plates", quads: 1 },
+  { name: "skirts", family: "skirts", quads: 1 },
+  { name: "gores", family: "gores", quads: 1 },
 ] as const;
 type DrawEntry = (typeof DRAWS)[number];
 export type Draw = DrawEntry["name"];
 export const drawIndex = (draw: Draw): number => DRAWS.findIndex(({ name }) => name === draw);
 
 /** Vertices each instance of a draw has. */
-export function verticesOf({ kind, quads }: DrawEntry): number {
-  switch (kind) {
+export function verticesOf({ family, quads }: DrawEntry): number {
+  switch (family) {
     case "strips":
       return quads * 6;
     case "flanks":
@@ -111,7 +111,7 @@ export class Buffers {
   constructor(index: IndexFile, terrain: Terrain) {
     // Every tile at once, with a largest tile's room to spare for gaps between ranges, if that takes less.
     const { most, total } = index;
-    const room = (kind: Kind, shares: number) => Math.max(Math.min(most[kind] * shares, total[kind] + most[kind]), 1);
+    const room = (region: Region, shares: number) => Math.max(Math.min(most[region] * shares, total[region] + most[region]), 1);
     this.segments = new Pool(room("segments", SHARES), SEGMENT.size);
     this.ways = new Pool(room("ways", SHARES), WAY.size);
     this.sections = new Pool(room("sections", SHARES), 1);
@@ -136,9 +136,9 @@ export class Buffers {
       skirts: this.junctions.capacity,
       gores: this.gores.capacity,
     };
-    for (const { kind } of DRAWS) {
+    for (const { family } of DRAWS) {
       this.starts.push(this.capacities.reduce((sum, c) => sum + c, 0));
-      this.capacities.push(capacityOf[kind]);
+      this.capacities.push(capacityOf[family]);
     }
     this.lists = new StorageBufferAttribute(new Uint32Array(this.capacities.reduce((sum, c) => sum + c, 0)), 1);
     this.args = new IndirectStorageBufferAttribute(new Uint32Array(DRAWS.flatMap((draw) => [verticesOf(draw), 0, 0, 0])), 1);

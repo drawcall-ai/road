@@ -1,5 +1,8 @@
 import type { IndexFile } from "../format.js";
 
+/** Tiles a Roads fetches at once. */
+export const FETCHES = 4;
+
 /** A baked network: its index, which lists the tiles, and how to fetch a tile's bytes. `Roads` streams from it. */
 export class RoadIndex {
   private readonly started = new Map<string, Promise<Uint8Array>>();

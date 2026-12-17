@@ -167,12 +167,12 @@ export class Roads extends Object3D {
     const view = { eye, ahead: ahead.copy(eye).addScaledVector(motion.velocity, LOOKAHEAD), frustum, pixels, ortho };
     const refinement = refine(this.root, view, this.terrain, this.round);
     this.loads.upload(refinement.want, this.round);
-    this.loads.fetch(refinement.want);
+    this.loads.fetch(refinement.want, this.round);
     if (this.store.origin.distanceTo(flat.set(eye.x, 0, eye.z)) > REBASE)
       this.store.rebase(flat.set(Math.round(eye.x / 100) * 100, 0, Math.round(eye.z / 100) * 100));
 
     const shown = new Set(refinement.draw);
-    for (const node of this.loads.residents) if (node.resident) this.store.show(node.resident, shown.has(node), [eye.x, eye.z]);
+    for (const node of this.loads.onGpu) if (node.resident) this.store.show(node.resident, shown.has(node), [eye.x, eye.z]);
     this.store.commit();
     const { uniforms } = this.buffers;
     uniforms.camera.value.copy(eye);

@@ -107,11 +107,11 @@ export function cullPass(buffers: Buffers): ComputeNode {
                 });
               const shown = uint(0).toVar();
               eachShown(() => void shown.addAssign(1));
-              const kind = uint(drawIndex("extrusions0")).add(bucket);
-              const start = reserve(kind, shown);
+              const extrusions = uint(drawIndex("extrusions0")).add(bucket);
+              const start = reserve(extrusions, shown);
               const j = uint(0).toVar();
               eachShown((e) => {
-                put(kind, start.add(j), i.mul(ENTRY.extrusions).add(e));
+                put(extrusions, start.add(j), i.mul(ENTRY.extrusions).add(e));
                 j.addAssign(1);
               });
             });

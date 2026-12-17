@@ -14,7 +14,11 @@ interface DrawOf {
 }
 
 const draws = new WeakMap<Object3D, DrawOf>();
-const of = (object: Object3D | null): DrawOf => (object && draws.get(object)) || { draw: 0, start: 0, quads: 1 };
+function of(object: Object3D | null): DrawOf {
+  const draw = object && draws.get(object);
+  if (!draw) throw new Error("Roads: a road material draws only the meshes of a Roads");
+  return draw;
+}
 
 /** Which draw the mesh being drawn is (see DRAWS). */
 const drawNode = uniform(0, "uint").onObjectUpdate(({ object }) => of(object).draw);

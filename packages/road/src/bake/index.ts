@@ -5,7 +5,7 @@ import { segmentsOf } from "../alignment/segments.js";
 import { cuts, detailOf, errorOf, gridOf, keeps, leafCuts, tileSize } from "./pyramid.js";
 import { TableBuilder } from "./tables.js";
 import { encodeTile, midpoint, type TileContent } from "./tile.js";
-import { byKind, KINDS, tileName, type Counts, type IndexFile, type TileEntry, TILE, MAX_WAY_LENGTH } from "../format.js";
+import { byRegion, REGIONS, tileName, type Counts, type IndexFile, type TileEntry, TILE, MAX_WAY_LENGTH } from "../format.js";
 import { RoadIndex } from "../loader/road-index.js";
 
 // Baking: the network laid out, cut into the tile pyramid's levels, and written as `index.json` and one GPU-ready file
@@ -70,14 +70,14 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
 
   const outputs: Record<string, Uint8Array> = {};
   const entries = new Map<string, TileEntry>();
-  const most: Counts = byKind(() => 0);
-  const total: Counts = byKind(() => 0);
+  const most: Counts = byRegion(() => 0);
+  const total: Counts = byRegion(() => 0);
   for (const [name, content] of contents) {
     const summary = encodeTile(content, tables);
     outputs[name] = summary.bytes;
-    for (const kind of KINDS) {
-      most[kind] = Math.max(most[kind], summary.counts[kind]);
-      total[kind] += summary.counts[kind];
+    for (const region of REGIONS) {
+      most[region] = Math.max(most[region], summary.counts[region]);
+      total[region] += summary.counts[region];
     }
     const { level, x, z } = content;
     entries.set(name, [

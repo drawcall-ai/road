@@ -5,6 +5,9 @@
 /** A point in plan: `[x, z]` in metres. */
 export type Point = readonly [x: number, z: number];
 
+/** A point of an extrusion's outline: across to the right of where it sits, and up, in metres. */
+export type OutlinePoint = readonly [across: number, up: number];
+
 /** A road and rail network: what `CachedRoadLoader` bakes. */
 export interface RoadNetwork {
   junctions: readonly Junction[];
@@ -130,7 +133,7 @@ export interface MarkingLine {
  * the faces, at most six of them, each facing to the left of the direction it runs in.
  */
 export interface Extrusion {
-  outline: readonly Point[];
+  outline: readonly OutlinePoint[];
   /** The boundary it sits on, fractional within a strip, as `Section.reference`. */
   boundary: number;
   /** Moves it across, to the right, in metres. */

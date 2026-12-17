@@ -97,17 +97,17 @@ export type WayRecord = ReturnType<typeof wayOf>;
 /** Junction `index` of the junction pool, relative to the camera. */
 export function junctionOf(bindings: Bindings, index: U) {
   const head = bindings.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.head)).toVar();
-  const plane = bindings.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.plane)).toVar();
+  const shape = bindings.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.shape)).toVar();
   const solved = bindings.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.solved)).toVar();
   const tile = tileOf(bindings, uint(head.w));
   return {
     tile,
     centre: head.xy.add(tile.origin),
     arms: uint(head.z),
-    reach: plane.x,
-    y: plane.y,
-    mode: plane.z,
-    width: plane.w,
+    reach: shape.x,
+    y: shape.y,
+    mode: shape.z,
+    width: shape.w,
     plane: solved.xyz,
     minPixels: solved.w,
   };

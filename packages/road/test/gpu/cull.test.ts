@@ -29,7 +29,7 @@ it("draws what a resident tile's records hold, and nothing of the records no til
   await gpu.renderer.computeAsync(cullPass(buffers), cullRegions(buffers));
   await gpu.renderer.computeAsync(drawsPass(buffers), 1);
   const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
-  const drawn = (prefix: (typeof DRAWS)[number]["kind"]) => DRAWS.reduce((sum, { kind }, d) => sum + (kind === prefix ? (args[d * 4 + 1] ?? 0) : 0), 0);
+  const drawn = (family: (typeof DRAWS)[number]["family"]) => DRAWS.reduce((sum, draw, d) => sum + (draw.family === family ? (args[d * 4 + 1] ?? 0) : 0), 0);
 
   // What the tile's records ask for: each segment's strips present, its flanks unless it is a ring's, its extrusions.
   const [first, count] = resident.ranges.segments;

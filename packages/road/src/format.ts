@@ -27,12 +27,12 @@ export interface Tables {
   repeats: { name: string; extent: number; most: number }[];
 }
 
-/** The kinds of records a tile holds, in the order its file lays them out after its header. */
-export const KINDS = ["segments", "ways", "sections", "junctions", "gores", "spans"] as const;
-export type Kind = (typeof KINDS)[number];
+/** The regions of a tile's file after its header, in order: one per kind of record, each copied to a pool of its own. */
+export const REGIONS = ["segments", "ways", "sections", "junctions", "gores", "spans"] as const;
+export type Region = (typeof REGIONS)[number];
 
-/** A value for each kind of record. */
-export const byKind = <T>(value: (kind: Kind) => T): Record<Kind, T> => ({
+/** A value for each region. */
+export const byRegion = <T>(value: (kind: Region) => T): Record<Region, T> => ({
   segments: value("segments"),
   ways: value("ways"),
   sections: value("sections"),
@@ -42,7 +42,7 @@ export const byKind = <T>(value: (kind: Kind) => T): Record<Kind, T> => ({
 });
 
 /** Records of each kind in a tile. */
-export type Counts = Record<Kind, number>;
+export type Counts = Record<Region, number>;
 
 /**
  * What `index.json` holds: the pyramid, its tiles, the tables every tile shares, and the most of each record any tile
@@ -146,7 +146,7 @@ export const JUNCTION = {
   /** cx cz arms (0 for no plate) tile (stamped on loading) */
   head: 0,
   /** reach y mode width */
-  plane: 1,
+  shape: 1,
   /** y gx gz, written on the GPU; minPixels */
   solved: 2,
   /** per arm: ax az dx dz, then right left */

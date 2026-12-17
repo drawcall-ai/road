@@ -24,13 +24,13 @@ interface Refinement {
   draw: TileNode[];
   /** Tiles to load, most needed first. */
   want: TileNode[];
-  /** Whether everything the view needs draws, or failed for good. */
+  /** Whether everything the view needs draws, failed, or waits for room. */
   complete: boolean;
 }
 
 /** Whether `node` draws all it has. */
 const ready = (node: TileNode): boolean => node.state === "resident" || node.state === "empty";
-/** Whether `node` is as loaded as it will be for now: resident, failed for good, or crowded out until room frees up. */
+/** Whether `node` is as loaded as it will be for now: resident, failed until it is fetched again, or crowded out until room frees up. */
 const settled = (node: TileNode): boolean => ready(node) || node.state === "failed" || node.state === "crowded";
 
 export function refine(root: TileNode, view: View, terrain: Terrain, round: number): Refinement {

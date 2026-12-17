@@ -1,4 +1,4 @@
-import type { Junction, Point, Section } from "../network/types.js";
+import type { Junction, OutlinePoint, Section } from "../network/types.js";
 import { PlanCurve } from "../alignment/curve.js";
 import { FAR, layStrips } from "../alignment/section.js";
 import { profile } from "../alignment/profile.js";
@@ -54,7 +54,7 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
 }
 
 /** A kerb along an island's edge, facing the ring lane to its right. */
-const kerb: readonly Point[] = [
+const kerb: readonly OutlinePoint[] = [
   [-0.18, 0.17],
   [0, 0.17],
   [0, 0],

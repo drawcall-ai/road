@@ -1,5 +1,5 @@
 import { markings } from "./markings.js";
-import type { Extrusion, Marking, Point, Repeat, Section, Station, Strip } from "./types.js";
+import type { Extrusion, Marking, OutlinePoint, Repeat, Section, Station, Strip } from "./types.js";
 
 // Sections of German roads and railways, built from strips, markings, extrusions and repeats. Each returns a fresh
 // Section the app may change before handing it to a way.
@@ -149,7 +149,7 @@ export function track({ tracks = 1, electrified = true }: TrackOptions = {}): Se
 
 /** A kerb along `boundary`, facing the lane on its `side` side: -1 when the lane lies to its left. */
 function kerb(boundary: number, side: -1 | 1): Extrusion {
-  const outline: Point[] = [
+  const outline: OutlinePoint[] = [
     [0, 0],
     [0, 0.14],
     [0.18, 0.14],
@@ -159,7 +159,7 @@ function kerb(boundary: number, side: -1 | 1): Extrusion {
 
 /** A steel rail sitting on the sleepers, `offset` metres right of `boundary`. */
 function rail(boundary: number, offset: number): Extrusion {
-  const outline: Point[] = [
+  const outline: OutlinePoint[] = [
     [-0.04, 0.08],
     [-0.04, 0.25],
     [0.04, 0.25],
@@ -170,7 +170,7 @@ function rail(boundary: number, offset: number): Extrusion {
 
 /** A double-sided steel crash barrier on its post line along `boundary`. */
 function barrier(boundary: number): Extrusion {
-  const outline: Point[] = [
+  const outline: OutlinePoint[] = [
     [-0.18, 0],
     [-0.18, 0.75],
     [-0.08, 0.8],
@@ -182,4 +182,4 @@ function barrier(boundary: number): Extrusion {
 }
 
 /** `outline` mirrored across, its points reversed so that its faces still face out. */
-const mirror = (outline: readonly Point[]): Point[] => outline.map(([x, y]): Point => [-x, y]).reverse();
+const mirror = (outline: readonly OutlinePoint[]): OutlinePoint[] => outline.map(([across, up]): OutlinePoint => [-across, up]).reverse();

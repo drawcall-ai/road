@@ -1,21 +1,28 @@
-import type { RoadIndex } from "../loader/road-index.js";
+import { FETCHES, type RoadIndex } from "../loader/road-index.js";
 import { isResident, type Resident, type Shortage, type TileStore } from "../gpu/tiles.js";
 import type { TileNode } from "./tree.js";
 
 // Fetching and uploading tiles within a phone's budgets: a few fetches at a time, most wanted first, and about half a
 // megabyte copied to the GPU per update. A round is the updates of each camera drawing the Roads, once; what a view used
 // in this round or the last stays. A tile that does not fit takes the room of those no view used for longest; one that
-// does not fit beside what the views use waits, crowded out, while coarser tiles draw.
+// does not fit beside what the views use waits, crowded out, while coarser tiles draw. A tile that fails to load is
+// fetched again after a while, twice as long each time, as a phone's connection may only have dropped for a moment.
 
-const FETCHES = 4;
 const UPLOAD_BYTES = 512 * 1024;
+/** Rounds before a failed tile is fetched again, the first time: about a second at 60 frames a second. */
+const RETRY_ROUNDS = 60;
+/** The longest wait between fetches of a failed tile, in rounds: about a minute. */
+const RETRY_MOST = 3600;
 
 export class Loads {
   private fetching = 0;
   private warned = false;
   private readonly arrived = new Set<TileNode>();
+  /** Each failed tile's failures, and the round from which it is fetched again. */
+  private readonly retries = new Map<TileNode, { failures: number; from: number }>();
+  private round = 0;
   /** Every tile on the GPU. */
-  readonly residents = new Set<TileNode>();
+  readonly onGpu = new Set<TileNode>();
   /** The first failure, which `Roads.error` reports. */
   error: Error | undefined;
 
@@ -30,8 +37,10 @@ export class Loads {
     return this.fetching > 0 || [...this.arrived].some((node) => node.state === "arrived");
   }
 
-  /** Start fetching the most wanted of `want` that are not yet on their way, within the budget. */
-  fetch(want: readonly TileNode[]): void {
+  /** Start fetching the most wanted of `want` that are not yet on their way, within the budget, in `round`. */
+  fetch(want: readonly TileNode[], round: number): void {
+    this.round = round;
+    for (const [node, { from }] of this.retries) if (node.state === "failed" && round >= from) node.state = "absent";
     for (const node of want) {
       if (this.fetching >= FETCHES) return;
       if (node.state !== "absent") continue;
@@ -40,6 +49,7 @@ export class Loads {
       this.index.load(node.name).then(
         (data) => {
           this.fetching--;
+          this.retries.delete(node);
           node.data = data;
           node.state = "arrived";
           this.arrived.add(node);
@@ -85,12 +95,16 @@ export class Loads {
       node.resident = resident;
       node.state = "resident";
       node.used = round;
-      this.residents.add(node);
+      this.onGpu.add(node);
     }
   }
 
   private fail(node: TileNode, error: Error): void {
     node.state = "failed";
+    const failures = (this.retries.get(node)?.failures ?? 0) + 1;
+    this.retries.set(node, { failures, from: this.round + Math.min(RETRY_ROUNDS * 2 ** (failures - 1), RETRY_MOST) });
+    // A tile reports its first failure only.
+    if (failures > 1) return;
     this.error ??= error;
     this.onFail(error);
   }
@@ -98,21 +112,21 @@ export class Loads {
   /** Free the tile no view uses that was used longest ago and frees some of what is short; false if there is none. */
   private evict(round: number, short: Shortage): boolean {
     const frees = ({ ranges, blocks }: Resident) =>
-      short.slot || short.kinds.some((kind) => ranges[kind][1] > 0) || short.repeats.some((r) => (blocks[r] ?? null) !== null);
+      short.slot || short.regions.some((region) => ranges[region][1] > 0) || short.repeats.some((r) => (blocks[r] ?? null) !== null);
     let oldest: TileNode | null = null;
-    for (const node of this.residents)
+    for (const node of this.onGpu)
       if (node.level > 0 && !inUse(node, round) && node.resident && frees(node.resident) && (!oldest || node.used < oldest.used)) oldest = node;
     if (!oldest?.resident) return false;
     this.store.remove(oldest.resident);
     oldest.resident = null;
     oldest.state = "absent";
-    this.residents.delete(oldest);
+    this.onGpu.delete(oldest);
     return true;
   }
 
   dispose(): void {
-    for (const node of this.residents) if (node.resident) this.store.remove(node.resident);
-    this.residents.clear();
+    for (const node of this.onGpu) if (node.resident) this.store.remove(node.resident);
+    this.onGpu.clear();
     this.arrived.clear();
   }
 }
