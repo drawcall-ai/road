@@ -4,7 +4,7 @@ import { FAR, layStrips } from "../alignment/section.js";
 import { profile } from "../alignment/profile.js";
 import { markings } from "../network/markings.js";
 import { endStation, type Arm } from "./arms.js";
-import { BLEND, endOf, halvesOf, MARKS, wayAt, type End, type LaidJunction, type LaidWay } from "./laid.js";
+import { BLEND, endOf, halvesOf, END_FLAGS, wayAt, type End, type LaidJunction, type LaidWay } from "./laid.js";
 
 // A roundabout: a ring way around a kerbed island, driven anticlockwise, wholly on the junction's plane, and the ways
 // cut back to its outer edge, which they reach a little into.
@@ -17,7 +17,7 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
   const inner = radius - RING_WIDTH;
   if (inner < 3) throw new Error(`junction ${authored.id}: a roundabout's radius must exceed ${RING_WIDTH + 3} m`);
   junction.reach = radius;
-  const crossings = authored.crossings ? MARKS.zebra : 0;
+  const crossings = authored.crossings ? END_FLAGS.zebra : 0;
   for (const arm of arms) {
     const way = wayAt(ways, arm.way);
     const { right, left } = halvesOf(way, arm.side, endStation(arm.side, way.curve));
@@ -25,7 +25,7 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
     if (half >= radius) throw new Error(`junction ${authored.id}: a way ${2 * half} m wide is too wide for a roundabout of radius ${radius}`);
     // Its corners just inside the ring's outer edge.
     const trim = Math.sqrt(radius * radius - half * half) - 0.4;
-    Object.assign(endOf(way, arm.side), { junction, trim, planar: trim, blend: BLEND, marks: MARKS.yield | MARKS.drop | crossings });
+    Object.assign(endOf(way, arm.side), { junction, trim, planar: trim, blend: BLEND, flags: END_FLAGS.yield | END_FLAGS.drop | crossings });
   }
   // The island is a strip as wide as its radius: its inner edge collapses onto the centre.
   const section: Section = {
@@ -38,7 +38,7 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
     extrusions: [{ outline: kerb, boundary: 1, color: 0x9a978f, roughness: 0.85 }],
   };
   const curve = PlanCurve.circle(junction.at, inner);
-  const end = (): End => ({ junction, trim: 0, planar: FAR, blend: BLEND, marks: 0 });
+  const end = (): End => ({ junction, trim: 0, planar: FAR, blend: BLEND, flags: 0 });
   return {
     id: `roundabout-${authored.id}`,
     curve,

@@ -1,6 +1,6 @@
 import { cos, cross, float, Fn, If, instanceIndex, Loop, mat4, normalize, select, sin, storage, uint, vec3, vec4 } from "three/tsl";
 import type { ComputeNode, Node } from "three/webgpu";
-import { JUNCTION, PLANE, SPAN, WAY } from "../format.js";
+import { JUNCTION, SURFACE, SPAN, WAY } from "../format.js";
 import type { RoadRepeat } from "../repeats.js";
 import type { Buffers } from "./buffers.js";
 import { junctionOf, linearColor, segmentOf, tileOf, wayOf } from "./records.js";
@@ -40,7 +40,7 @@ export function planesPass(buffers: Buffers): ComputeNode {
           [way.start, WAY.startPlane],
           [way.end, WAY.endPlane],
         ] as const) {
-          If(end.mode.notEqual(PLANE.none), () => {
+          If(end.mode.notEqual(SURFACE.none), () => {
             bindings.ways.element(item.y.mul(WAY.size).add(slot)).assign(vec4(planeOf(bindings, end.centre, end.reach, end.mode, end.y), 0));
           });
         }

@@ -94,7 +94,7 @@ it("fetches a failed tile again after a while, and draws it once it arrives", as
   expect(loads.error).toBeUndefined();
 });
 
-it("forgets the failure of a tile no view needs any more once its wait is over", async () => {
+it("forgets the failure of a tile no view holds any more once its wait is over", async () => {
   const root = tileTree(file);
   const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
   if (!leaf) throw new Error("no leaf");

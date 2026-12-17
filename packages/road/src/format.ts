@@ -121,7 +121,7 @@ export const WAY = {
   head: 0,
   /** drawStart drawEnd mergedKind ring */
   drawn: 1,
-  /** cx cz reach mode, of the start; then y planar blend marks */
+  /** cx cz reach mode, of the start; then y planar blend flags */
   start: 2,
   startBlend: 3,
   end: 4,
@@ -132,7 +132,7 @@ export const WAY = {
 } as const;
 
 /** What a way's end meets at its junction: nothing, a plane tilted through the terrain, a level plane, or the ground itself. */
-export const PLANE = { none: 0, tilted: 1, level: 2, ground: 3 } as const;
+export const SURFACE = { none: 0, tilted: 1, level: 2, ground: 3 } as const;
 
 /** The most ways a junction's plate joins. */
 export const MAX_ARMS = 6;

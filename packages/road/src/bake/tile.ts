@@ -11,11 +11,13 @@ import {
   MAX_EXTRUSIONS,
   MAX_FACES,
   MAX_STRIPS,
-  PLANE,
+  SURFACE,
   sectionParts,
   SPAN,
   type Counts,
   SECTION,
+  SEGMENT,
+  WAY,
 } from "../format.js";
 import { minPixels, pixelsFor } from "./pyramid.js";
 import { FLANK_REACH } from "../terrain.js";
@@ -123,6 +125,15 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
     for (const [[ax, az], [bx, bz]] of junction.gore.pairs) goreData.push(ax - ox, az - oz, bx - ox, bz - oz);
   });
 
+  // Each region whole records of its layout, so that the shaders read what was written.
+  for (const [data, size, what] of [
+    [segmentData, SEGMENT.size, "segment"],
+    [wayData, WAY.size, "way"],
+    [junctionData, JUNCTION.size, "junction"],
+    [goreData, GORE.size, "gore"],
+    [spanData, SPAN.size, "span"],
+  ] as const)
+    if (data.length % (size * 4) !== 0) throw new Error(`tile: a ${what} record has the wrong size`);
   const repeats = repeatTotals.length;
   const header = new Uint32Array(headerSize(repeats) * 4);
   header[HEADER.segments] = content.segments.length;
@@ -159,18 +170,19 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
 
 function endRecord(end: End, [ox, oz]: [number, number]): number[] {
   const { junction } = end;
-  if (!junction) return [0, 0, 0, PLANE.none, 0, end.planar, end.blend, end.marks];
-  const mode = PLANE[surfaceOf(junction)];
-  return [junction.at[0] - ox, junction.at[1] - oz, junction.reach, mode, junction.y ?? 0, end.planar, end.blend, end.marks];
+  if (!junction) return [0, 0, 0, SURFACE.none, 0, end.planar, end.blend, end.flags];
+  const mode = SURFACE[surfaceOf(junction)];
+  return [junction.at[0] - ox, junction.at[1] - oz, junction.reach, mode, junction.y ?? 0, end.planar, end.blend, end.flags];
 }
 
 function junctionRecord(junction: LaidJunction, [ox, oz]: [number, number]): number[] {
   const { plate } = junction;
   if (plate.length > MAX_ARMS) throw new Error(`junction ${junction.id}: a plate joins at most ${MAX_ARMS} ways, not ${plate.length}`);
   const record = [junction.at[0] - ox, junction.at[1] - oz, plate.length, 0];
-  const mode = PLANE[surfaceOf(junction)];
+  const mode = SURFACE[surfaceOf(junction)];
   record.push(junction.reach, junction.y ?? 0, mode, junction.width);
-  record.push(0, 0, 0, pixelsFor(junction.width, junction.kind === "turnout"));
+  // Only an intersection's plate draws by this size, and a plate joins roads.
+  record.push(0, 0, 0, pixelsFor(junction.width, false));
   for (let i = 0; i < MAX_ARMS; i++) {
     const arm = plate[i];
     if (!arm) record.push(0, 0, 0, 0, 0, 0, 0, 0);
@@ -187,7 +199,7 @@ function encodeSection(way: LaidWay, leaf: boolean, tables: TableBuilder): numbe
   if (extrusions.length > MAX_EXTRUSIONS) throw new Error(`way ${way.id}: a section has at most ${MAX_EXTRUSIONS} extrusions, not ${extrusions.length}`);
   const parts = sectionParts(strips.length, extrusions.length);
   const data = new Array<number>(parts.size * 4).fill(0);
-  data.splice(0, 4, strips.length, way.reference, extrusions.length, 0);
+  data.splice(SECTION.head * 4, 4, strips.length, way.reference, extrusions.length, 0);
   strips.forEach((strip, i) => {
     data.splice((1 + i * SECTION.strip) * 4, 8, strip.width, strip.a0, strip.a1, strip.b0, strip.b1, STRIP_KINDS[strip.kind], strip.direction, 0);
   });

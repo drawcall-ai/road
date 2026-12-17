@@ -1,6 +1,6 @@
 import type { Junction } from "../network/types.js";
 import { awayAt, dot, endStation, intoWay, type Arm } from "./arms.js";
-import { BLEND, endOf, halvesOf, MARKS, wayAt, widthOf, type LaidJunction, type LaidWay } from "./laid.js";
+import { BLEND, endOf, halvesOf, END_FLAGS, wayAt, widthOf, type LaidJunction, type LaidWay } from "./laid.js";
 
 // An intersection: the ways cut back until their edges clear each other's, around a plate whose rim rounds each corner
 // between neighbouring ways. Two ways meeting head on just continue into each other.
@@ -19,7 +19,7 @@ export function meetIntersection(junction: LaidJunction, authored: Junction, arm
     .sort((a, b) => a.angle - b.angle);
   const [first, second] = legs;
   if (legs.length === 2 && first && second && dot(first.arm.away, second.arm.away) < HEAD_ON) {
-    for (const { arm, way } of legs) Object.assign(endOf(way, arm.side), { junction, trim: 0, planar: 0, blend: BLEND, marks: 0 });
+    for (const { arm, way } of legs) Object.assign(endOf(way, arm.side), { junction, trim: 0, planar: 0, blend: BLEND, flags: 0 });
     return;
   }
   // Each way's right edge meets the next way's left edge, turning right around the junction, unless they part by a
@@ -38,13 +38,13 @@ export function meetIntersection(junction: LaidJunction, authored: Junction, arm
   });
   const widest = Math.max(...legs.map((leg) => leg.width));
   const control = authored.control ?? (legs.some((leg) => leg.width < widest - 0.5) ? "priority" : "none");
-  const crossings = authored.crossings ? MARKS.zebra : 0;
+  const crossings = authored.crossings ? END_FLAGS.zebra : 0;
   for (const { arm, way, width, trim: cut } of legs) {
     const trim = Math.min(cut, 0.45 * way.curve.length);
-    let marks = MARKS.drop | crossings;
-    if (control === "signals") marks |= MARKS.stop | MARKS.arrows;
-    if (control === "priority" && width < widest - 0.5) marks |= MARKS.yield;
-    Object.assign(endOf(way, arm.side), { junction, trim, planar: trim, blend: BLEND, marks });
+    let flags = END_FLAGS.drop | crossings;
+    if (control === "signals") flags |= END_FLAGS.stop | END_FLAGS.arrows;
+    if (control === "priority" && width < widest - 0.5) flags |= END_FLAGS.yield;
+    Object.assign(endOf(way, arm.side), { junction, trim, planar: trim, blend: BLEND, flags });
     const s = intoWay(arm.side, way.curve, trim);
     junction.plate.push({ at: way.curve.point(s), away: awayAt(arm.side, way.curve, s), ...halvesOf(way, arm.side, s) });
     junction.reach = Math.max(junction.reach, trim);

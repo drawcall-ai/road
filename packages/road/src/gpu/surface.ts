@@ -72,7 +72,7 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
       const flags = kind.bitOr(select(lay.direction.greaterThan(0), uint(16), uint(0))).bitOr(select(merged, uint(32), uint(0)));
       a.assign(vec4(frame.s, t.sub(left), right.sub(left), t));
       b.assign(vec4(lay.previous, lay.next, frame.s.sub(way.drawStart), way.drawEnd.sub(frame.s)));
-      c.assign(uvec4(flags, select(merged, uint(0), lay.styles), way.start.marks.bitOr(way.end.marks.shiftLeft(8)), uint(0)));
+      c.assign(uvec4(flags, select(merged, uint(0), lay.styles), way.start.flags.bitOr(way.end.flags.shiftLeft(8)), uint(0)));
       normal.assign(shape.normal);
     })
       .ElseIf(isDraw("plates"), () => {
@@ -139,8 +139,8 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
       fromStart: b.z,
       toEnd: b.w,
       packedStyles: c.y,
-      startMarks: c.z.bitAnd(255),
-      endMarks: c.z.shiftRight(8).bitAnd(255),
+      startFlags: c.z.bitAnd(255),
+      endFlags: c.z.shiftRight(8).bitAnd(255),
     });
     const marking = select(kind.equal(STRIP_KINDS.gore), goreCover(s, x, width), select(merged.or(kind.equal(STRIP_KINDS.plate)), float(0), lane)).toVar();
     const track = trackCover(s, x, width);

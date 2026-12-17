@@ -66,7 +66,7 @@ export function layNetwork(network: RoadNetwork): LaidNetwork {
     const curve = curves[i] ?? fail(`network: way ${i} was not laid out`);
     const { from, to } = endsOf(i);
     const knots: Knot[] = [{ s: 0, y: from.y }, ...(way.via ?? []).map((via, k) => ({ s: curve.turns[k] ?? 0, y: via.y })), { s: curve.length, y: to.y }];
-    const open = () => ({ junction: null, trim: 0, planar: 0, blend: BLEND, marks: 0 });
+    const open = () => ({ junction: null, trim: 0, planar: 0, blend: BLEND, flags: 0 });
     return {
       id: way.id ?? `way-${i}`,
       curve,

@@ -76,7 +76,7 @@ export function wayOf(bindings: Bindings, index: U, tile: TileRecord) {
     const p = at(place);
     const b = at(blend);
     const solved = at(plane);
-    return { centre: p.xy.add(tile.origin), reach: p.z, mode: p.w, y: b.x, planar: b.y, blend: b.z, marks: uint(b.w), plane: solved.xyz };
+    return { centre: p.xy.add(tile.origin), reach: p.z, mode: p.w, y: b.x, planar: b.y, blend: b.z, flags: uint(b.w), plane: solved.xyz };
   };
   return {
     length: head.x,

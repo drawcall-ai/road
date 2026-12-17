@@ -8,8 +8,8 @@ import type { Gore } from "./gore.js";
 // The network laid out: every way's plan curve, strips, elevation and cant, and how each of its ends meets its
 // junction; every junction's plane, plate and gore.
 
-/** End markings at a way's end, as bits. */
-export const MARKS = { stop: 1, yield: 2, zebra: 4, arrows: 8, drop: 16, under: 32 } as const;
+/** What a way's end has, as bits: its end markings, raised strips dropping to the road, and lying under the way it leaves. */
+export const END_FLAGS = { stop: 1, yield: 2, zebra: 4, arrows: 8, drop: 16, under: 32 } as const;
 
 /** How a way's end meets its junction. */
 export interface End {
@@ -21,10 +21,10 @@ export interface End {
   planar: number;
   blend: number;
   /**
-   * `MARKS` bits: what is painted, whether raised strips drop to the road at this end, and whether the way lies just
+   * `END_FLAGS` bits: what is painted, whether raised strips drop to the road at this end, and whether the way lies just
    * under the one it leaves there, as a turnout's branch does under the track it shares at first.
    */
-  marks: number;
+  flags: number;
 }
 
 export interface LaidWay {

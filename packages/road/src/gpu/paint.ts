@@ -1,7 +1,7 @@
 import { abs, clamp, float, fract, If, Loop, max, min, mix, select, smoothstep, step, uint, vec3 } from "three/tsl";
 import type { Node, StorageBufferNode } from "three/webgpu";
 import { STYLE } from "../format.js";
-import { MARKS } from "../layout/laid.js";
+import { END_FLAGS } from "../layout/laid.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import { TRACK } from "../network/presets.js";
 
@@ -65,8 +65,8 @@ interface StripPaint {
   fromStart: F;
   toEnd: F;
   packedStyles: U;
-  startMarks: U;
-  endMarks: U;
+  startFlags: U;
+  endFlags: U;
 }
 
 /** Cover of white paint on a strip: its boundary markings and, on lanes, the markings at the way's ends. */
@@ -80,27 +80,30 @@ export function stripCover(p: StripPaint): F {
     cover.assign(max(cover, styleCover(p.styles, style, p.x.sub(offset), p.s, aaX, aaS)));
   });
   If(p.kind.equal(STRIP_KINDS.lane), () => {
-    const has = (marks: U, bit: number) => select(marks.bitAnd(bit).notEqual(0), float(1), float(0));
+    const has = (flags: U, bit: number) => select(flags.bitAnd(bit).notEqual(0), float(1), float(0));
     // Zebra crossings span every lane, at either end.
     const stripes = band(fract(p.t).sub(0.5), 0.5, max(p.t.fwidth(), 1e-4));
-    const zebra = max(band(p.fromStart.sub(3), 4, aaS).mul(has(p.startMarks, MARKS.zebra)), band(p.toEnd.sub(3), 4, aaS).mul(has(p.endMarks, MARKS.zebra)));
+    const zebra = max(
+      band(p.fromStart.sub(3), 4, aaS).mul(has(p.startFlags, END_FLAGS.zebra)),
+      band(p.toEnd.sub(3), 4, aaS).mul(has(p.endFlags, END_FLAGS.zebra)),
+    );
     cover.assign(max(cover, zebra.mul(stripes)));
     // The rest only on lanes driving towards that end.
     const forward = p.direction.greaterThan(0);
     const d = select(forward, p.toEnd, p.fromStart);
-    const marks = select(forward, p.endMarks, p.startMarks);
-    const stopAt = select(marks.bitAnd(MARKS.zebra).notEqual(0), float(6), float(1.25));
-    cover.assign(max(cover, band(d.sub(stopAt), 0.5, aaS).mul(has(marks, MARKS.stop))));
+    const flags = select(forward, p.endFlags, p.startFlags);
+    const stopAt = select(flags.bitAnd(END_FLAGS.zebra).notEqual(0), float(6), float(1.25));
+    cover.assign(max(cover, band(d.sub(stopAt), 0.5, aaS).mul(has(flags, END_FLAGS.stop))));
     const tooth = abs(fract(p.x.div(0.75)).sub(0.5)).mul(0.75);
     const toothHalf = clamp(float(1.6).sub(d).div(0.6), 0, 1).mul(0.25);
     const teeth = smoothstep(0, aaX, toothHalf.sub(tooth))
       .mul(band(d.sub(1.3), 0.6, aaS))
-      .mul(has(marks, MARKS.yield));
+      .mul(has(flags, END_FLAGS.yield));
     cover.assign(max(cover, teeth));
     const across = p.x.sub(p.width.mul(0.5));
     const head = smoothstep(0, aaX, clamp(d.sub(10).div(2), 0, 1).mul(0.6).sub(abs(across))).mul(band(d.sub(11), 2, aaS));
     const shaft = band(across, 0.24, aaX).mul(band(d.sub(13.5), 3, aaS));
-    const arrow = max(head, shaft).mul(has(marks, MARKS.arrows)).mul(step(2.5, p.width));
+    const arrow = max(head, shaft).mul(has(flags, END_FLAGS.arrows)).mul(step(2.5, p.width));
     cover.assign(max(cover, arrow));
   });
   return cover;

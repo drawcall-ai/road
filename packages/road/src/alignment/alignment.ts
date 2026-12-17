@@ -2,7 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { bezierPoint, bezierTangent } from "./bezier.js";
 import { boundaries, RAISE, RING_LIFT, smoothstep, stripWidth, UNDER, type LaidStrip } from "./section.js";
 import { drawnRange, lagrange, type Segment } from "./segments.js";
-import { MARKS, surfaceOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { END_FLAGS, surfaceOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import type { StripKind } from "../network/types.js";
 import { CLEARANCE, type Terrain } from "../terrain.js";
 
@@ -54,7 +54,7 @@ export function endWeight(end: End, s: number, length: number, from: "start" | "
 
 /** How much of a raised strip's height remains at station `s`: kerbs drop to the road where a way enters a plate or ring. */
 export function dropOf({ start, end, curve }: LaidWay, s: number): number {
-  const at = (e: End, d: number) => (e.marks & MARKS.drop ? smoothstep(e.trim, e.trim + 2, d) : 1);
+  const at = (e: End, d: number) => (e.flags & END_FLAGS.drop ? smoothstep(e.trim, e.trim + 2, d) : 1);
   return at(start, s) * at(end, curve.length - s);
 }
 
@@ -127,7 +127,7 @@ export class Alignment {
       [way.start, "start"],
       [way.end, "end"],
     ] as const)
-      if (end.marks & MARKS.under) height -= UNDER * endWeight(end, s, way.curve.length, from);
+      if (end.flags & END_FLAGS.under) height -= UNDER * endWeight(end, s, way.curve.length, from);
     height += raiseOf(kindAt(way.strips, way.reference, s, offset)) * dropOf(way, s);
     const tangent = new Vector3(tx, grade, tz);
     tangent.addScaledVector(normal, -tangent.dot(normal)).normalize();

@@ -1,9 +1,9 @@
 import { float, If, Loop, mix, normalize, select, smoothstep, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
-import { PLANE } from "../format.js";
+import { SURFACE } from "../format.js";
 import { ABRUPT, RAISE, RING_LIFT, STRIP_KINDS, UNDER } from "../alignment/section.js";
-import { MARKS } from "../layout/laid.js";
+import { END_FLAGS } from "../layout/laid.js";
 import { ground, stripOf, styleOf, type Bindings, type SegmentRecord, type WayRecord } from "./records.js";
 import { junctionHeight, junctionNormal, rightOf } from "./junction.js";
 
@@ -64,7 +64,7 @@ function reference(bindings: Bindings, segment: SegmentRecord, u: F): F {
 
 /** How much the junction at `end` counts at `distance` from that end, as `endWeight`. */
 const endWeight = (end: End, distance: F): F =>
-  select(end.mode.notEqual(PLANE.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
+  select(end.mode.notEqual(SURFACE.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
 
 /** The surface at `offset` from the curve at the frame's `u`, as `Alignment.sample`: point, height and normal, before raised strips. */
 export function sample(bindings: Bindings, segment: SegmentRecord, way: WayRecord, frame: Frame, u: F, offset: F) {
@@ -80,23 +80,26 @@ export function sample(bindings: Bindings, segment: SegmentRecord, way: WayRecor
   const own = reference(bindings, segment, u).add(cant.mul(offset));
   const wStart = endWeight(way.start, s).toVar();
   const wEnd = endWeight(way.end, way.length.sub(s)).toVar();
-  const meet = (end: End) => ({
-    height: junctionHeight(bindings, end.mode, end.plane, end.centre, at),
-    normal: junctionNormal(bindings, end.mode, end.plane, at),
-  });
-  const [start, finish] = [meet(way.start), meet(way.end)];
-  const under = (end: End, weight: F) => select(end.marks.bitAnd(MARKS.under).notEqual(0), weight.mul(UNDER), float(0));
-  const height = mix(mix(own, start.height, wStart), finish.height, wEnd)
-    .add(way.ring.mul(RING_LIFT))
-    .sub(under(way.start, wStart).add(under(way.end, wEnd)));
-  const ownNormal = normalize(vec3(right.x.mul(cant).add(tangent.x.mul(grade)).negate(), 1, right.y.mul(cant).add(tangent.y.mul(grade)).negate()));
-  const normal = normalize(mix(normalize(mix(ownNormal, start.normal, wStart)), finish.normal, wEnd));
-  return { at, height: height.toVar(), normal: normal.toVar(), grade };
+  const height = own.toVar();
+  const normal = normalize(vec3(right.x.mul(cant).add(tangent.x.mul(grade)).negate(), 1, right.y.mul(cant).add(tangent.y.mul(grade)).negate())).toVar();
+  // Each end's surface only where it counts, as most of a way lies past both ends' blends.
+  for (const [end, weight] of [
+    [way.start, wStart],
+    [way.end, wEnd],
+  ] as const) {
+    If(weight.greaterThan(0), () => {
+      height.assign(mix(height, junctionHeight(bindings, end.mode, end.plane, end.centre, at), weight));
+      normal.assign(normalize(mix(normal, junctionNormal(bindings, end.mode, end.plane, at), weight)));
+    });
+  }
+  const under = (end: End, weight: F) => select(end.flags.bitAnd(END_FLAGS.under).notEqual(0), weight.mul(UNDER), float(0));
+  height.addAssign(way.ring.mul(RING_LIFT).sub(under(way.start, wStart)).sub(under(way.end, wEnd)));
+  return { at, height, normal, grade };
 }
 
 /** How much of raised strips' height remains at station `s`, as `dropOf`: kerbs drop to the road at plates and rings. */
 export function dropOf(way: WayRecord, s: F): F {
-  const at = (end: End, distance: F, trim: F) => select(end.marks.bitAnd(MARKS.drop).notEqual(0), smoothstep(trim, trim.add(2), distance), float(1));
+  const at = (end: End, distance: F, trim: F) => select(end.flags.bitAnd(END_FLAGS.drop).notEqual(0), smoothstep(trim, trim.add(2), distance), float(1));
   return at(way.start, s, way.drawStart).mul(at(way.end, way.length.sub(s), way.length.sub(way.drawEnd)));
 }
 

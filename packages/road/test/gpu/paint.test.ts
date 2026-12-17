@@ -4,7 +4,7 @@ import { FloatType, Mesh, MeshBasicNodeMaterial, OrthographicCamera, PlaneGeomet
 import { TableBuilder } from "../../src/bake/tables.js";
 import { STRIP_KINDS } from "../../src/alignment/section.js";
 import { stripCover } from "../../src/gpu/paint.js";
-import { MARKS } from "../../src/layout/laid.js";
+import { END_FLAGS } from "../../src/layout/laid.js";
 import { markings } from "../../src/index.js";
 import { headless } from "./renderer.js";
 
@@ -37,8 +37,8 @@ async function paint(direction: 1 | -1) {
       fromStart: s,
       toEnd: float(LENGTH).sub(s),
       packedStyles: uint((edge << 8) | (lane << 16)),
-      startMarks: uint(0),
-      endMarks: uint(MARKS.stop | MARKS.zebra),
+      startFlags: uint(0),
+      endFlags: uint(END_FLAGS.stop | END_FLAGS.zebra),
     }),
   )();
   const material = new MeshBasicNodeMaterial();
