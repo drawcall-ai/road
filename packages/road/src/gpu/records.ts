@@ -1,9 +1,9 @@
-import { float, select, smoothstep, uint } from "three/tsl";
+import { float, mix, select, smoothstep, step, uint, vec3 } from "three/tsl";
 import type { Node, StorageBufferNode, UniformNode } from "three/webgpu";
 import type { Terrain } from "../terrain.js";
 import { JUNCTION, SECTION, SEGMENT, WAY, sectionParts } from "../format.js";
 
-// The records of layout.ts as the shaders read them from the pools: a segment, its tile, way and section, a junction.
+// The records of format.ts as the shaders read them from the pools: a segment, its tile, way and section, a junction.
 // Positions come out relative to the camera, through each tile's origin as the tile table holds it for this frame.
 
 type F = Node<"float">;
@@ -136,4 +136,13 @@ export function extrusionOf(reads: Reads, section: U, strips: U, e: U) {
   const place = reads.sections.element(record).toVar();
   const look = reads.sections.element(record.add(1)).toVar();
   return { at: place.x, offset: place.y, outline: uint(place.z), points: uint(place.w), color: look.x, roughness: look.y, metalness: look.z, size: look.w };
+}
+
+/** Unpacks a 24-bit sRGB hex into linear RGB, as three's Color does. */
+export function linearColor(hex: Node<"float">): Node<"vec3"> {
+  const value = uint(hex);
+  const srgb = vec3(float(value.shiftRight(16).bitAnd(255)), float(value.shiftRight(8).bitAnd(255)), float(value.bitAnd(255)))
+    .div(255)
+    .toVar();
+  return mix(srgb.div(12.92), srgb.add(0.055).div(1.055).pow(vec3(2.4)), step(vec3(0.04045), srgb));
 }

@@ -4,8 +4,8 @@ import { measure, type TileNode } from "./tree.js";
 
 // Which tiles a view draws and which it wants, by replacement refinement: a tile gives way to its children once every
 // one of them the view sees is resident, and draws meanwhile. A tile is refined while its geometric error spans more
-// than a pixel on screen; one the camera is heading for is wanted ahead of time. A tile that failed to load is settled:
-// its parent draws in its place for good.
+// than a pixel on screen; one the camera is heading for is wanted ahead of time. A tile that failed to load, or found no
+// room, is settled: its parent draws in its place.
 
 /** Screen-space error, in pixels, above which a tile gives way to its children. */
 const MAX_ERROR = 1;
@@ -29,7 +29,8 @@ export interface Selection {
 }
 
 const ready = (node: TileNode): boolean => node.state === "resident";
-const settled = (node: TileNode): boolean => ready(node) || node.state === "failed";
+/** Whether `node` is as loaded as it will be for now: resident, failed for good, or crowded out until room frees up. */
+const settled = (node: TileNode): boolean => ready(node) || node.state === "failed" || node.state === "crowded";
 
 export function select(root: TileNode, view: View, terrain: Terrain, frame: number): Selection {
   const draw: TileNode[] = [];

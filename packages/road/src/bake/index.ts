@@ -103,7 +103,11 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
       entries.set(name, parent);
     }
   }
-  const index: IndexFile = { grid, tiles: [...entries.values()], ...tables.tables, most };
+  const largest = {
+    strips: Math.max(...laid.ways.map((way) => way.strips.length)),
+    extrusions: Math.max(0, ...laid.ways.map((way) => way.section.extrusions?.length ?? 0)),
+  };
+  const index: IndexFile = { grid, tiles: [...entries.values()], ...tables.tables, most, largest };
   outputs["index.json"] = new TextEncoder().encode(JSON.stringify(index));
   return outputs;
 }

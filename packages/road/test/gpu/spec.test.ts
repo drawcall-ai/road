@@ -1,28 +1,20 @@
 import { afterAll, expect, it } from "vitest";
-import { cos, float, Fn, If, instanceIndex, sin, storage, uint, vec4 } from "three/tsl";
+import { float, Fn, If, instanceIndex, storage, uint, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type Node } from "three/webgpu";
-import { Alignment, type Terrain } from "../../src/index.js";
+import { Alignment } from "../../src/index.js";
 import { finestWays } from "../../src/align.js";
-import { SEGMENT } from "../../src/format.js";
 import { bake } from "../../src/bake/index.js";
-import type { IndexFile } from "../../src/format.js";
+import { SEGMENT, type IndexFile } from "../../src/format.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import { Buffers, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { TileStore } from "../../src/gpu/tiles.js";
 import { planesPass } from "../../src/gpu/prepare.js";
 import { segmentOf, wayOf } from "../../src/gpu/records.js";
-import { drop, frameAt, kindAt, raiseOf, surface } from "../../src/gpu/alignment.js";
-import { ground, town } from "../fixtures/town.js";
+import { dropOf, frameAt, kindAt, raiseOf, sample } from "../../src/gpu/alignment.js";
+import { terrain, town } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
 
-const terrain: Terrain = {
-  height: ground,
-  heightNode: (x: Node<"float">, z: Node<"float">) =>
-    sin(x.mul(0.004))
-      .mul(cos(z.mul(0.003)))
-      .mul(6),
-};
 const gpu = await headless();
 afterAll(() => gpu.dispose());
 
@@ -49,7 +41,7 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
   // Every leaf, so that ways meet every kind of junction.
   const leaves: TileNode[] = [];
   const gather = (node: TileNode): void => {
-    if (node.level === grid.leaves && node.bytes > 0) leaves.push(node);
+    if (node.level === grid.leaves && outputs[node.name]) leaves.push(node);
     node.children.forEach(gather);
   };
   gather(tileTree(index));
@@ -77,18 +69,18 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
   const evaluate = Fn(() => {
     If(instanceIndex.lessThan(uint(total)), () => {
       const slot = slotNode.element(instanceIndex.div(SAMPLES.length)).toVar();
-      const sample = instanceIndex.mod(SAMPLES.length);
+      const which = instanceIndex.mod(SAMPLES.length);
       let u: Node<"float"> = float(0);
       let offset: Node<"float"> = float(0);
       SAMPLES.forEach(([su, so], k) => {
-        u = sample.equal(k).select(float(su), u);
-        offset = sample.equal(k).select(float(so), offset);
+        u = which.equal(k).select(float(su), u);
+        offset = which.equal(k).select(float(so), offset);
       });
       const segment = segmentOf(reads, slot);
       const way = wayOf(reads, segment.way, segment.tile);
       const frame = frameAt(segment, u);
-      const spot = surface(reads, segment, way, frame, u, offset);
-      const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(drop(way, frame.s));
+      const spot = sample(reads, segment, way, frame, u, offset);
+      const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
       results.element(instanceIndex).assign(vec4(spot.at.x, spot.height.add(raise), spot.at.y, frame.s));
     });
   })().computeKernel([64]);

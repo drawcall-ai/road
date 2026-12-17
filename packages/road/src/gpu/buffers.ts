@@ -109,15 +109,20 @@ export class Buffers {
       new Uint32Array((this.ways.capacity + this.junctions.capacity + this.spans.capacity + 4 * REPEAT_BLOCKS * index.repeats.length) * 4),
       4,
     );
+    // Room for everything the resident records can draw, so that no list drops an entry: every segment's strips, its
+    // flanks and its extrusions, each in one bucket.
     const segments = this.segments.capacity;
+    const { strips, extrusions } = index.largest;
     for (const draw of DRAWS) {
       const capacity = draw.startsWith("strips")
-        ? segments * 4
-        : draw.startsWith("flanks") || draw.startsWith("extrusions")
-          ? segments * 2
-          : draw === "gores"
-            ? this.gores.capacity
-            : this.junctions.capacity;
+        ? segments * strips
+        : draw.startsWith("flanks")
+          ? segments * ENTRY.flanks
+          : draw.startsWith("extrusions")
+            ? segments * extrusions
+            : draw === "gores"
+              ? this.gores.capacity
+              : this.junctions.capacity;
       this.starts.push(this.capacities.reduce((sum, c) => sum + c, 0));
       this.capacities.push(capacity);
     }

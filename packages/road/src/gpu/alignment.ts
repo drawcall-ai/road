@@ -1,13 +1,14 @@
-import { float, If, Loop, mix, normalize, select, smoothstep, step, uint, vec2, vec3 } from "three/tsl";
+import { float, If, Loop, mix, normalize, select, smoothstep, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
-import { JUNCTION, PLANE } from "../format.js";
+import { PLANE } from "../format.js";
 import { RAISE, STRIP_KINDS } from "../alignment/section.js";
 import { MARKS } from "../layout/laid.js";
-import { ground, stripOf, styleOf, type Junction, type Reads, type Segment, type Way } from "./records.js";
+import { ground, stripOf, styleOf, type Reads, type Segment, type Way } from "./records.js";
+import { junctionHeight, junctionNormal, rightOf } from "./junction.js";
 
-// The CPU specification of alignment/alignment.ts, written again in TSL: the surface of a segment at a parameter and
-// an offset, its strips' layout, and a junction's plane and plate. Everything is relative to the camera: x and z
+// The CPU specification of alignment/alignment.ts, written again in TSL, its functions named alike: a segment's
+// surface at a parameter and an offset, and its section's strips there. Everything is relative to the camera: x and z
 // through each tile's origin, y absolute, the terrain read at the camera's position plus the offset.
 
 type F = Node<"float">;
@@ -15,58 +16,6 @@ type V2 = Node<"vec2">;
 type V3 = Node<"vec3">;
 type U = Node<"uint">;
 type End = Way["start"];
-
-/**
- * The rim of a junction's plate past arm `arm`: from its right corner round to the next arm's left corner, on a
- * quadratic through where their edges meet, and the arm's left corner, which closes its mouth.
- */
-export function filletOf(reads: Reads, junction: Junction, index: U, arm: U) {
-  const armOf = (i: U) => {
-    const base = index.mul(JUNCTION.size).add(JUNCTION.arms).add(i.mul(2));
-    const p = reads.junctions.element(base).toVar();
-    const q = reads.junctions.element(base.add(1)).toVar();
-    return { at: p.xy.add(junction.tile.origin), away: p.zw, right: q.x, left: q.y };
-  };
-  const here = armOf(arm);
-  const next = armOf(arm.add(1).mod(junction.arms));
-  const start = here.at.add(rightOf(here.away).mul(here.right)).toVar();
-  const mouth = here.at.sub(rightOf(here.away).mul(here.left)).toVar();
-  const end = next.at.sub(rightOf(next.away).mul(next.left)).toVar();
-  const cross2 = (p: V2, q: V2) => p.x.mul(q.y).sub(p.y.mul(q.x));
-  const turn = cross2(here.away, next.away);
-  const gap = end.sub(start);
-  const reachHere = cross2(gap, next.away).div(turn);
-  const reachNext = cross2(gap, here.away).div(turn);
-  const meets = turn.abs().greaterThan(0.15).and(reachHere.lessThanEqual(0)).and(reachNext.lessThanEqual(0));
-  const control = select(meets, start.add(here.away.mul(reachHere)), start.add(end).mul(0.5)).toVar();
-  return {
-    start,
-    mouth,
-    at: (f: F): V2 => {
-      const g = float(1).sub(f);
-      return start
-        .mul(g.mul(g))
-        .add(control.mul(f.mul(g).mul(2)))
-        .add(end.mul(f.mul(f)));
-    },
-  };
-}
-
-/** The plane through the terrain around `centre`, or level at `y` (mode PLANE.level), as `planeOf` makes it. */
-export function solvePlane(reads: Reads, centre: V2, reach: F, mode: F, y: F): V3 {
-  const at = (dx: F | number, dz: F | number) => ground(reads, centre.add(vec2(dx, dz)));
-  const terrain = vec3(
-    at(0, 0).add(CLEARANCE),
-    at(reach, 0).sub(at(reach.negate(), 0)).div(reach.mul(2)),
-    at(0, reach).sub(at(0, reach.negate())).div(reach.mul(2)),
-  );
-  return select(mode.equal(PLANE.level), vec3(y, 0, 0), terrain);
-}
-
-/** Height of `plane` (y gx gz around `centre`) at `point`. */
-export const planeHeight = (plane: V3, centre: V2, point: V2): F => plane.x.add(plane.y.mul(point.x.sub(centre.x))).add(plane.z.mul(point.y.sub(centre.y)));
-
-export const planeNormal = (plane: V3): V3 => normalize(vec3(plane.y.negate(), 1, plane.z.negate()));
 
 export const lagrange = (v: V3, u: F): F =>
   v.x
@@ -93,8 +42,6 @@ export function bezier([p0, p1, p2, p3]: readonly [V2, V2, V2, V2], u: F): { poi
   return { point, tangent };
 }
 
-export const rightOf = (tangent: V2): V2 => vec2(tangent.y.negate(), tangent.x);
-
 /** Where the segment is at `u`: point, tangent, right, station, and the station strip widths are sampled at. */
 export function frameAt(segment: Segment, u: F) {
   const { point, tangent } = bezier(segment.points, u);
@@ -113,12 +60,12 @@ function reference(reads: Reads, segment: Segment, u: F): F {
   return mix(terrain, lagrange(segment.height, u), lagrange(segment.weight, u));
 }
 
-/** How much the plane of `end` counts at station `s`, `distance` from that end. */
+/** How much the junction at `end` counts at `distance` from that end, as `endWeight`. */
 const endWeight = (end: End, distance: F): F =>
   select(end.mode.notEqual(PLANE.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
 
-/** The surface at `offset` from the curve at the frame's `u`: height and normal, before raised strips. */
-export function surface(reads: Reads, segment: Segment, way: Way, frame: Frame, u: F, offset: F) {
+/** The surface at `offset` from the curve at the frame's `u`, as `Alignment.sample`: point, height and normal, before raised strips. */
+export function sample(reads: Reads, segment: Segment, way: Way, frame: Frame, u: F, offset: F) {
   const { point, tangent, right, s } = frame;
   const step = float(1).div(segment.length);
   const before = u.sub(step).max(0);
@@ -131,14 +78,16 @@ export function surface(reads: Reads, segment: Segment, way: Way, frame: Frame, 
   const own = reference(reads, segment, u).add(cant.mul(offset));
   const wStart = endWeight(way.start, s).toVar();
   const wEnd = endWeight(way.end, way.length.sub(s)).toVar();
-  const height = mix(mix(own, planeHeight(way.start.plane, way.start.centre, at), wStart), planeHeight(way.end.plane, way.end.centre, at), wEnd);
+  const meet = (end: End) => ({ height: junctionHeight(reads, end.mode, end.plane, end.centre, at), normal: junctionNormal(reads, end.mode, end.plane, at) });
+  const [start, finish] = [meet(way.start), meet(way.end)];
+  const height = mix(mix(own, start.height, wStart), finish.height, wEnd);
   const ownNormal = normalize(vec3(right.x.mul(cant).add(tangent.x.mul(grade)).negate(), 1, right.y.mul(cant).add(tangent.y.mul(grade)).negate()));
-  const normal = normalize(mix(normalize(mix(ownNormal, planeNormal(way.start.plane), wStart)), planeNormal(way.end.plane), wEnd));
+  const normal = normalize(mix(normalize(mix(ownNormal, start.normal, wStart)), finish.normal, wEnd));
   return { at, height: height.toVar(), normal: normal.toVar(), grade };
 }
 
-/** How much of raised strips' height remains at station `s`: kerbs drop to the road at plates and rings. */
-export function drop(way: Way, s: F): F {
+/** How much of raised strips' height remains at station `s`, as `dropOf`: kerbs drop to the road at plates and rings. */
+export function dropOf(way: Way, s: F): F {
   const at = (end: End, distance: F, trim: F) => select(end.marks.bitAnd(MARKS.drop).notEqual(0), smoothstep(trim, trim.add(2), distance), float(1));
   return at(way.start, s, way.drawStart).mul(at(way.end, way.length.sub(s), way.length.sub(way.drawEnd)));
 }
@@ -237,13 +186,4 @@ export function kindAt(reads: Reads, section: U, s: F, offset: F): F {
     edge.addAssign(strip.width);
   });
   return kind;
-}
-
-/** Unpacks a 24-bit sRGB hex into linear RGB, as three's Color does. */
-export function linearColor(hex: F): V3 {
-  const value = uint(hex);
-  const srgb = vec3(float(value.shiftRight(16).bitAnd(255)), float(value.shiftRight(8).bitAnd(255)), float(value.bitAnd(255)))
-    .div(255)
-    .toVar();
-  return mix(srgb.div(12.92), srgb.add(0.055).div(1.055).pow(vec3(2.4)), step(vec3(0.04045), srgb));
 }

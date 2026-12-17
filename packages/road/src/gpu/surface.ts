@@ -4,9 +4,10 @@ import { CLEARANCE } from "../terrain.js";
 import { ENTRY, FILLET, MERGED, type Buffers } from "./buffers.js";
 import { RIBBON_PIXELS } from "./cull.js";
 import { corner, entryNode, isDraw, quadsNode } from "./draws.js";
-import { goreCover, stripCover, SURFACE, surfaceOf, trackCover } from "./paint.js";
+import { COLORS, finishOf, goreCover, stripCover, trackCover } from "./paint.js";
 import { ground, junctionOf, segmentOf, tileOf, wayOf } from "./records.js";
-import { drop, filletOf, frameAt, lagrange, sectionAt, planeHeight, planeNormal, raiseOf, surface } from "./alignment.js";
+import { dropOf, frameAt, lagrange, raiseOf, sample, sectionAt } from "./alignment.js";
+import { filletOf, junctionHeight, junctionNormal } from "./junction.js";
 import { GORE } from "../format.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 
@@ -67,8 +68,8 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
         right.assign(middle.add(half));
       });
       const t = mix(left, right, across).toVar();
-      const shape = surface(reads, segment, way, frame, u, t);
-      const raise = select(merged, float(0), raiseOf(lay.kind).mul(drop(way, frame.s)));
+      const shape = sample(reads, segment, way, frame, u, t);
+      const raise = select(merged, float(0), raiseOf(lay.kind).mul(dropOf(way, frame.s)));
       position.assign(vec3(shape.at.x, shape.height.add(raise).add(way.ring.mul(RING_LIFT)).sub(camera.y), shape.at.y));
       const kind = select(merged, uint(way.mergedKind), uint(lay.kind));
       const flags = kind.bitOr(select(lay.direction.greaterThan(0), uint(16), uint(0))).bitOr(select(merged, uint(32), uint(0)));
@@ -91,10 +92,10 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
           // Both kinds of triangle run centre, then the corner further round, then the nearer one: they face up.
           const rim = select(triangle.equal(0), select(k.equal(1), fillet.start, fillet.mouth), select(k.equal(1), fillet.at(k1), fillet.at(k0)));
           const point = select(k.equal(0), junction.centre, rim);
-          position.assign(vec3(point.x, planeHeight(junction.plane, junction.centre, point).sub(camera.y), point.y));
+          position.assign(vec3(point.x, junctionHeight(reads, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
         });
         c.assign(uvec4(STRIP_KINDS.plate, 0, 0, 0));
-        normal.assign(planeNormal(junction.plane));
+        normal.assign(junctionNormal(reads, junction.mode, junction.plane, junction.centre));
       })
       .Else(() => {
         const { gores } = reads;
@@ -111,10 +112,10 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
         const point = mix(from, to, across);
         const width = to.sub(from).length();
         const direction = normalize(last.sub(first));
-        position.assign(vec3(point.x, planeHeight(junction.plane, junction.centre, point).sub(camera.y), point.y));
+        position.assign(vec3(point.x, junctionHeight(reads, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
         a.assign(vec4(point.sub(first.add(tile.origin)).dot(direction), across.mul(width), width, 0));
         c.assign(uvec4(STRIP_KINDS.gore, 0, 0, 0));
-        normal.assign(planeNormal(junction.plane));
+        normal.assign(junctionNormal(reads, junction.mode, junction.plane, point));
       });
     return position;
   })();
@@ -149,15 +150,15 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
     // A merged track draws the mean of ballast, sleepers and rails.
     const ballast = select(
       merged,
-      mix(SURFACE.ballast, SURFACE.sleeper, 0.4),
-      mix(mix(SURFACE.ballast, SURFACE.sleeper, track.sleepers), SURFACE.steel, track.rails),
+      mix(COLORS.ballast, COLORS.sleeper, 0.4),
+      mix(mix(COLORS.ballast, COLORS.sleeper, track.sleepers), COLORS.steel, track.rails),
     );
-    const color = select(kind.equal(STRIP_KINDS.track), ballast, surfaceOf(kind).color);
-    return vec4(mix(color, SURFACE.paint, marking), marking);
+    const color = select(kind.equal(STRIP_KINDS.track), ballast, finishOf(kind).color);
+    return vec4(mix(color, COLORS.paint, marking), marking);
   })();
   const marking = paint.w;
   material.colorNode = vec4(paint.xyz, 1);
-  material.roughnessNode = mix(surfaceOf(kind).roughness, float(0.6), marking);
+  material.roughnessNode = mix(finishOf(kind).roughness, float(0.6), marking);
   material.metalnessNode = float(0);
   material.normalNode = normalize(transformNormalToView(normal));
   return { material, nodes: { station: s, offset: t, strip: kind, marking } };

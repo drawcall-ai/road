@@ -33,7 +33,7 @@ Ways cross only at junctions or on different levels: two ways crossing on the gr
 
 ## Choose junctions
 
-Every junction lies on a plane, the terrain's around it or level at its `y`, and the ways near it blend onto that plane, so they meet without steps.
+The ways near a junction blend onto one surface, so they meet without steps: a plane tilted through the ground around an intersection or roundabout, the ground itself along a ramp or turnout, or a level plane at the junction's `y`. On rough ground, where the ground under an intersection rises above its tilted plane, give it a `y`.
 
 - An intersection cuts its ways back around a plate with rounded corners. Two ways meeting head on just continue, so a long way can be split into several.
 - A roundabout lays a ring around a kerbed island and cuts its ways back to it.

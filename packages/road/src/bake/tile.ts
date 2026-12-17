@@ -1,13 +1,13 @@
 import { bezierPoint } from "../alignment/bezier.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
-import { widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { surfaceOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import { GORE, HEADER, headerSize, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, PLANE, sectionParts, SPAN, type Counts } from "../format.js";
 import { minPixels, pixelsFor } from "./pyramid.js";
 import { FLANK_REACH } from "../terrain.js";
 import type { TableBuilder } from "./tables.js";
 
-// One tile's bytes, in the GPU layout of layout.ts, and what the index says of it.
+// One tile's bytes, in the GPU layout of format.ts, and what the index says of it.
 
 export interface TileContent {
   /** The tile's centre, which its records are relative to. */
@@ -143,7 +143,7 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
 function endRecord(end: End, [ox, oz]: [number, number]): number[] {
   const { junction } = end;
   if (!junction) return [0, 0, 0, PLANE.none, 0, end.planar, end.blend, end.marks];
-  const mode = junction.y === undefined ? PLANE.terrain : PLANE.level;
+  const mode = PLANE[surfaceOf(junction)];
   return [junction.at[0] - ox, junction.at[1] - oz, junction.reach, mode, junction.y ?? 0, end.planar, end.blend, end.marks];
 }
 
@@ -151,7 +151,7 @@ function junctionRecord(junction: LaidJunction, [ox, oz]: [number, number]): num
   const { plate } = junction;
   if (plate.length > MAX_ARMS) throw new Error(`junction ${junction.id}: a plate joins at most ${MAX_ARMS} ways, not ${plate.length}`);
   const record = [junction.at[0] - ox, junction.at[1] - oz, plate.length, 0];
-  const mode = junction.y === undefined ? PLANE.terrain : PLANE.level;
+  const mode = PLANE[surfaceOf(junction)];
   record.push(junction.reach, junction.y ?? 0, mode, junction.width);
   record.push(0, 0, 0, pixelsFor(junction.width, junction.kind === "turnout"));
   for (let i = 0; i < MAX_ARMS; i++) {

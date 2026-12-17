@@ -4,13 +4,14 @@ import type { TileNode } from "./tree.js";
 
 // Fetching and uploading tiles within a phone's budgets: a few fetches at a time, most wanted first, and about half a
 // megabyte copied to the GPU per frame. A tile that does not fit takes the room of those no view used for longest; one
-// that does not fit beside what the view uses fails.
+// that does not fit beside what the view uses waits, crowded out, while coarser tiles draw.
 
 const FETCHES = 4;
 const UPLOAD_BYTES = 512 * 1024;
 
 export class Loads {
   private fetching = 0;
+  private warned = false;
   private readonly arrived = new Set<TileNode>();
   private readonly resident = new Set<TileNode>();
   /** The first failure, which `Roads.error` reports. */
@@ -22,9 +23,9 @@ export class Loads {
     private readonly onFail: (error: Error) => void,
   ) {}
 
-  /** Whether a tile is on its way: fetching, or arrived and not yet uploaded. */
+  /** Whether a tile is on its way: fetching, or arrived and not yet tried. */
   get busy(): boolean {
-    return this.fetching > 0 || this.arrived.size > 0;
+    return this.fetching > 0 || [...this.arrived].some((node) => node.state === "arrived");
   }
 
   /** Start fetching the most wanted of `want` that are not yet on their way, within the budget. */
@@ -62,12 +63,15 @@ export class Loads {
       if (!data) continue;
       let resident = this.store.add(data, node.origin, node.box);
       while (!resident && this.evict(frame)) resident = this.store.add(data, node.origin, node.box);
-      this.arrived.delete(node);
-      node.data = null;
       if (!resident) {
-        this.fail(node, new Error(`Roads: tile ${node.name} does not fit beside the tiles the view needs: the view needs more than a Roads holds`));
+        // It tries again each frame, as the view moves on and frees room.
+        node.state = "crowded";
+        if (!this.warned) console.warn("Roads: the view needs more tiles than a Roads holds; coarser tiles draw in their place");
+        this.warned = true;
         continue;
       }
+      this.arrived.delete(node);
+      node.data = null;
       budget -= data.byteLength;
       node.resident = resident;
       node.state = "resident";

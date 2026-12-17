@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3, WebGPURenderer } from "three/webgpu";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { Lod } from "@drawcall/lod";
 import { CachedRoadLoader, Roads } from "@drawcall/road";
-import { placeOf, valleyScene, views, type ViewName } from "./scene.ts";
+import { placeOf, valleyScene, views, type View } from "./scene.ts";
 import { terrain } from "./terrain.ts";
 
 const stats = element("stats");
@@ -31,8 +31,8 @@ controls.zoomToCursor = true;
 
 /** A flight from where the camera is to a view, over `seconds`. */
 let flight: { from: Vector3; to: Vector3; aimFrom: Vector3; aimTo: Vector3; start: number; seconds: number } | null = null;
-function fly(name: ViewName, seconds: number) {
-  const { from, to } = placeOf(name);
+function fly(view: View, seconds: number) {
+  const { from, to } = placeOf(view);
   flight = {
     from: camera.position.clone(),
     to: new Vector3(...from),
@@ -42,14 +42,15 @@ function fly(name: ViewName, seconds: number) {
     seconds,
   };
 }
-const views_ = element("views");
-for (const name of Object.keys(views) as ViewName[]) {
+const buttons = element("views");
+for (const view of views) {
   const button = document.createElement("button");
-  button.textContent = name === "valley" ? "fly out" : name;
-  button.onclick = () => fly(name, name === "valley" ? 8 : 2.5);
-  views_.append(button);
+  const out = view.name === "valley";
+  button.textContent = out ? "fly out" : view.name;
+  button.onclick = () => fly(view, out ? 8 : 2.5);
+  buttons.append(button);
 }
-const { from, to } = placeOf("street");
+const { from, to } = placeOf(views[0]);
 camera.position.set(...from);
 controls.target.set(...to);
 
@@ -83,7 +84,7 @@ renderer.setAnimationLoop(() => {
   valley.follow(camera);
   renderer.render(valley.scene, camera);
   const error = valley.roads.error;
-  stats.textContent = error ? `A tile failed to load: ${error.message}` : `${(1000 / frameMs).toFixed(0)} fps · quality ${quality.toFixed(2)}`;
+  stats.textContent = error ? error.message : `${(1000 / frameMs).toFixed(0)} fps · quality ${quality.toFixed(2)}`;
 });
 
 function element(id: string): HTMLElement {

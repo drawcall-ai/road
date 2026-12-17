@@ -49,6 +49,8 @@ export interface IndexFile extends Tables {
   grid: Grid;
   tiles: TileEntry[];
   most: Counts;
+  /** The most strips and extrusions any section has, which bound what a segment draws. */
+  largest: { strips: number; extrusions: number };
 }
 
 /**
@@ -125,8 +127,8 @@ export const WAY = {
   endPlane: 7,
 } as const;
 
-/** How a way's end meets a junction's plane. */
-export const PLANE = { none: 0, terrain: 1, level: 2 } as const;
+/** What a way's end meets at its junction: nothing, a plane tilted through the terrain, a level plane, or the ground itself. */
+export const PLANE = { none: 0, tilted: 1, level: 2, ground: 3 } as const;
 
 /** The most ways a junction's plate joins. */
 export const MAX_ARMS = 6;

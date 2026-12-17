@@ -19,6 +19,8 @@ export class TableBuilder {
     let id = this.styleIds.get(key);
     if (id === undefined) {
       id = this.tables.styles.length;
+      // Each strip packs four boundaries' styles a byte each.
+      if (id > 255) throw new Error("bake: a network has at most 255 different markings");
       this.tables.styles.push(values);
       this.styleIds.set(key, id);
     }

@@ -13,9 +13,9 @@ export interface TileNode {
   /** Its origin, which its records are relative to. */
   origin: readonly [number, number];
   error: number;
-  bytes: number;
   children: TileNode[];
-  state: "absent" | "loading" | "arrived" | "resident" | "failed";
+  /** Crowded: arrived, with no room beside the tiles the view uses. Failed: its load failed, for good. */
+  state: "absent" | "loading" | "arrived" | "crowded" | "resident" | "failed";
   data: Uint8Array | null;
   resident: Resident | null;
   /** The last frame a camera's view held it. */
@@ -39,7 +39,6 @@ export function tileTree(file: IndexFile): TileNode {
       box: new Box3(new Vector3(minX, 0, minZ), new Vector3(maxX, 0, maxZ)),
       origin: [grid.x + (x + 0.5) * size, grid.z + (z + 0.5) * size],
       error,
-      bytes,
       children: [],
       state: bytes > 0 ? "absent" : "resident",
       data: null,

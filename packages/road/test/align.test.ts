@@ -1,20 +1,13 @@
 import { expect, it } from "vitest";
 import { align } from "../src/index.js";
 import { layNetwork } from "../src/layout/network.js";
-import { town, ground } from "./fixtures/town.js";
+import { ground, terrain, town } from "./fixtures/town.js";
 
 /** Way `id` of the town as laid out, to check samples against. */
 const laid = (id: string) => {
   const way = layNetwork(town()).ways.find((candidate) => candidate.id === id);
   if (!way) throw new Error(`no way ${id}`);
   return way;
-};
-
-const terrain = {
-  height: ground,
-  heightNode: () => {
-    throw new Error("the CPU never asks for TSL");
-  },
 };
 
 it("lays ramp branches beside the lane they continue and turnout branches on the track they leave", () => {

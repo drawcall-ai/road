@@ -1,7 +1,7 @@
 import type { Section, Station, Strip, StripKind } from "../network/types.js";
 
 // A section as a way carries it: each strip's width times its presence window, a smoothstep in and a smoothstep out
-// over absolute stations, laid side by side from the left. The GPU evaluates the same layout (see gpu/spec.ts).
+// over absolute stations, laid side by side from the left. The GPU evaluates the same layout (see gpu/alignment.ts).
 
 /** Stands for "no start" and "no end" in a presence window; small enough for f32 to keep its 1 m ramp. */
 export const FAR = 1e6;

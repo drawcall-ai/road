@@ -1,4 +1,6 @@
-import { motorway, ramp, street, track, type RoadNetwork } from "../../src/index.js";
+import { cos, sin } from "three/tsl";
+import type { Node } from "three/webgpu";
+import { motorway, ramp, street, track, type RoadNetwork, type Terrain } from "../../src/index.js";
 
 /**
  * A small network with every junction kind: a crossroads, a roundabout, a motorway exit and a railway turnout, on
@@ -40,3 +42,12 @@ export function town(): RoadNetwork {
 
 /** Rolling ground. */
 export const ground = (x: number, z: number): number => 6 * Math.sin(x * 0.004) * Math.cos(z * 0.003);
+
+/** The same ground for the GPU. */
+export const terrain: Terrain = {
+  height: ground,
+  heightNode: (x: Node<"float">, z: Node<"float">) =>
+    sin(x.mul(0.004))
+      .mul(cos(z.mul(0.003)))
+      .mul(6),
+};

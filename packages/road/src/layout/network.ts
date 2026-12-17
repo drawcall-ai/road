@@ -3,7 +3,7 @@ import { planCurve, type PlanCurve, type Tangent } from "../alignment/curve.js";
 import { defaultReference, layStrips, type LaidStrip } from "../alignment/section.js";
 import { cant, profile, type Knot } from "../alignment/profile.js";
 import { legDirection, type Arm, type Side } from "./arms.js";
-import { BLEND, fail, wayOf, widthOf, type LaidJunction, type LaidNetwork, type LaidWay } from "./laid.js";
+import { BLEND, fail, wayAt, widthOf, type LaidJunction, type LaidNetwork, type LaidWay } from "./laid.js";
 import { branchPoint, meetSplit, splitOf, tangentsOf, type Split } from "./split.js";
 import { meetRoundabout } from "./roundabout.js";
 import { meetIntersection } from "./intersection.js";
@@ -87,7 +87,7 @@ export function layNetwork(network: RoadNetwork): LaidNetwork {
     // A dead end meets no plane: the way's own elevation holds to its end.
     if (around.length < 2) continue;
     const kind = junction.kind ?? "intersection";
-    const width = Math.max(...around.map((arm) => widthOf(wayOf(ways, arm.way))));
+    const width = Math.max(...around.map((arm) => widthOf(wayAt(ways, arm.way))));
     const laid: LaidJunction = { id: junction.id, kind, at: junction.at, y: junction.y, reach: 10, plate: [], gore: null, width };
     const split = splits.get(junction.id);
     if (split) meetSplit(laid, split, ways);

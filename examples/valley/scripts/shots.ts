@@ -6,7 +6,7 @@ import { PerspectiveCamera, WebGPURenderer } from "three/webgpu";
 import sharp from "sharp";
 import { bakeRoads } from "@drawcall/road";
 import { valley } from "../src/network.ts";
-import { placeOf, valleyScene, views, type ViewName } from "../src/scene.ts";
+import { placeOf, valleyScene, views } from "../src/scene.ts";
 
 const [width, height] = [1280, 720];
 const canvas = await createCanvas(width, height);
@@ -26,8 +26,8 @@ const frame = async () => {
   await new Promise((resolve) => setTimeout(resolve, 16));
 };
 await mkdir("shots", { recursive: true });
-for (const name of Object.keys(views) as ViewName[]) {
-  const { from, to } = placeOf(name);
+for (const view of views) {
+  const { from, to } = placeOf(view);
   camera.position.set(...from);
   camera.lookAt(...to);
   // A quiet frame, after the first render that starts the loads: see the lod skill's complete frame.
@@ -41,8 +41,8 @@ for (const name of Object.keys(views) as ViewName[]) {
   const pixels = await canvas.readPixels();
   await sharp(pixels, { raw: { width, height, channels: 4 } })
     .png()
-    .toFile(`shots/${name}.png`);
-  console.log(`shots/${name}.png`);
+    .toFile(`shots/${view.name}.png`);
+  console.log(`shots/${view.name}.png`);
 }
 if (world.roads.error) throw world.roads.error;
 renderer.dispose();

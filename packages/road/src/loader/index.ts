@@ -19,7 +19,7 @@ export interface RoadRequest {
  */
 export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
   /** Whether each load requests every output, as the cache plugin warms loads in Node, so that none is pruned. */
-  protected readonly warms: boolean = false;
+  protected readonly buildsAll: boolean = false;
 
   override load(
     request: RoadRequest,
@@ -47,7 +47,7 @@ export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
       const file: IndexFile = JSON.parse(new TextDecoder().decode(await entry.load("index.json")));
       const index = new RoadIndex(file, (name) => entry.load(name));
       const stored = file.tiles.filter((tile) => tile[11] > 0);
-      if (this.warms) await Promise.all(stored.map(([level, x, z]) => entry.load(tileName(level, x, z))));
+      if (this.buildsAll) await Promise.all(stored.map(([level, x, z]) => entry.load(tileName(level, x, z))));
       else {
         // The coarsest tiles with something of their own: the first that draw anything.
         const coarsest = Math.min(...stored.map(([level]) => level));

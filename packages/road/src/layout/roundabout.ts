@@ -4,7 +4,7 @@ import { FAR, layStrips } from "../alignment/section.js";
 import { profile } from "../alignment/profile.js";
 import { markings } from "../network/markings.js";
 import { endStation, type Arm } from "./arms.js";
-import { BLEND, endOf, halvesOf, MARKS, wayOf, type End, type LaidJunction, type LaidWay } from "./laid.js";
+import { BLEND, endOf, halvesOf, MARKS, wayAt, type End, type LaidJunction, type LaidWay } from "./laid.js";
 
 // A roundabout: a ring way around a kerbed island, driven anticlockwise, wholly on the junction's plane, and the ways
 // cut back to its outer edge, which they reach a little into.
@@ -19,7 +19,7 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
   junction.reach = radius;
   const crossings = authored.crossings ? MARKS.zebra : 0;
   for (const arm of arms) {
-    const way = wayOf(ways, arm.way);
+    const way = wayAt(ways, arm.way);
     const { right, left } = halvesOf(way, arm.side, endStation(arm.side, way.curve));
     const half = Math.max(right, left);
     if (half >= radius) throw new Error(`junction ${authored.id}: a way ${2 * half} m wide is too wide for a roundabout of radius ${radius}`);

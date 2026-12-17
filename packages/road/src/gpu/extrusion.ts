@@ -3,8 +3,8 @@ import { float, Fn, If, normalize, select, transformNormalToView, uint, varyingP
 import { MAX_FACES } from "../format.js";
 import { ENTRY, type Buffers } from "./buffers.js";
 import { corner, entryNode, quadsNode } from "./draws.js";
-import { extrusionOf, segmentOf, wayOf } from "./records.js";
-import { drop, frameAt, sectionAt, linearColor, surface } from "./alignment.js";
+import { extrusionOf, linearColor, segmentOf, wayOf } from "./records.js";
+import { dropOf, frameAt, sample, sectionAt } from "./alignment.js";
 
 // Outlines swept along ways: rails, barriers, kerbs. Each instance is one extrusion of one segment, MAX_FACES faces of
 // quads along it, its outline read from the shared table; faces past the outline's end collapse.
@@ -42,8 +42,8 @@ export function extrusionMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       const point = select(across.greaterThan(0.5), to, from);
       const frame = frameAt(segment, u);
       const anchor = sectionAt(reads, way.section, frame.sampled, uint(0), extrusion.at).anchor;
-      const shape = surface(reads, segment, way, frame, u, anchor.add(extrusion.offset).add(point.x));
-      position.assign(vec3(shape.at.x, shape.height.add(point.y.mul(drop(way, frame.s))).sub(camera.y), shape.at.y));
+      const shape = sample(reads, segment, way, frame, u, anchor.add(extrusion.offset).add(point.x));
+      position.assign(vec3(shape.at.x, shape.height.add(point.y.mul(dropOf(way, frame.s))).sub(camera.y), shape.at.y));
       const d = to.sub(from);
       const right = vec3(frame.right.x, 0, frame.right.y);
       normal.assign(normalize(right.mul(d.y.negate()).add(vec3(0, 1, 0).mul(d.x))));

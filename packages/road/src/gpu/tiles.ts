@@ -54,6 +54,10 @@ export class TileStore {
     const repeats = words[HEADER.repeats] ?? 0;
     if (repeats !== this.repeats.length) throw new Error("Roads: a tile names other repeats than its index");
     const totals = Array.from(new Uint32Array(bytes.buffer, bytes.byteOffset + HEADER.words * 4, repeats));
+    totals.forEach((total, r) => {
+      const repeat = this.repeats[r];
+      if (repeat && total > repeat.blockSize) throw new Error(`Roads: a tile places ${total} ${repeat.name} instances, more than its index allows`);
+    });
     const counts = byKind((kind) => words[HEADER[kind]] ?? 0);
     const slot = this.freeSlots.pop();
     if (slot === undefined) return null;
@@ -69,10 +73,6 @@ export class TileStore {
       this.freeSlots.push(slot);
       return null;
     }
-    totals.forEach((total, r) => {
-      const repeat = this.repeats[r];
-      if (repeat && total > repeat.blockSize) throw new Error(`Roads: a tile places ${total} ${repeat.name} instances, more than its index allows`);
-    });
     const ranges = byKind((kind): readonly [number, number] => [starts[kind] ?? 0, counts[kind]]);
     const resident: Resident = { slot, origin, ranges, blocks, instances: totals, box };
     let offset = bytes.byteOffset + headerSize(repeats) * 16;

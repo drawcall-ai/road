@@ -1,12 +1,13 @@
 import { Vector3 } from "three/webgpu";
 import { bezierPoint, bezierTangent } from "./bezier.js";
-import { boundaries, RAISE, smoothstep, stripWidth } from "./section.js";
+import { boundaries, RAISE, smoothstep, stripWidth, type LaidStrip } from "./section.js";
 import { drawnRange, lagrange, type Segment } from "./segments.js";
-import { MARKS, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { MARKS, surfaceOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import type { StripKind } from "../network/types.js";
 import { CLEARANCE, type Terrain } from "../terrain.js";
 
 // The CPU specification of a way's surface: where a station and an offset lie, from its segments as the GPU gets them.
-// gpu/spec.ts writes the same in TSL, and a test compares the two.
+// gpu/alignment.ts and gpu/junction.ts write the same in TSL, their functions named alike, and a test compares them.
 
 /** A junction's plane: height at its centre and slope along x and z. */
 export type Plane = readonly [y: number, gx: number, gz: number];
@@ -17,6 +18,32 @@ export function planeOf({ at: [x, z], y, reach }: LaidJunction, terrain: Terrain
   const h = (dx: number, dz: number) => terrain.height(x + dx, z + dz);
   return [h(0, 0) + CLEARANCE, (h(reach, 0) - h(-reach, 0)) / (2 * reach), (h(0, reach) - h(0, -reach)) / (2 * reach)];
 }
+
+/** The height of `junction`'s surface (see `surfaceOf`) at (x, z). */
+export function junctionHeight(junction: LaidJunction, terrain: Terrain, x: number, z: number): number {
+  if (surfaceOf(junction) === "ground") return terrain.height(x, z) + CLEARANCE;
+  const [y, gx, gz] = planeOf(junction, terrain);
+  return y + gx * (x - junction.at[0]) + gz * (z - junction.at[1]);
+}
+
+/** The normal of `junction`'s surface at (x, z). */
+export function junctionNormal(junction: LaidJunction, terrain: Terrain, x: number, z: number): Vector3 {
+  const [, gx, gz] =
+    surfaceOf(junction) === "ground"
+      ? [0, (terrain.height(x + 1, z) - terrain.height(x - 1, z)) / 2, (terrain.height(x, z + 1) - terrain.height(x, z - 1)) / 2]
+      : planeOf(junction, terrain);
+  return new Vector3(-gx, 1, -gz).normalize();
+}
+
+/** The kind of the strip under `offset` at station `s`: the first whose span holds it; null for none. */
+export function kindAt(strips: readonly LaidStrip[], reference: number, s: number, offset: number): StripKind | null {
+  const offsets = boundaries(strips, reference, s);
+  const strip = strips.find((strip, k) => stripWidth(strip, s) > 0 && offset >= (offsets[k] ?? 0) && offset <= (offsets[k + 1] ?? 0));
+  return strip?.kind ?? null;
+}
+
+/** How far a strip of `kind` stands above the way. */
+export const raiseOf = (kind: StripKind | null): number => (kind ? RAISE[kind] : 0);
 
 /** How much the plane of the junction at `end` counts at station `s` of a way of `length`, `from` its start or end. */
 export function endWeight(end: End, s: number, length: number, from: "start" | "end"): number {
@@ -92,23 +119,13 @@ export class Alignment {
     ] as const) {
       const w = endWeight(end, s, way.curve.length, from);
       if (!end.junction || w <= 0) continue;
-      const [y, gx, gz] = planeOf(end.junction, terrain);
-      const [cx, cz] = end.junction.at;
-      height += (y + gx * (x - cx) + gz * (z - cz) - height) * w;
-      normal.lerp(new Vector3(-gx, 1, -gz).normalize(), w).normalize();
+      height += (junctionHeight(end.junction, terrain, x, z) - height) * w;
+      normal.lerp(junctionNormal(end.junction, terrain, x, z), w).normalize();
     }
-    height += this.raiseAt(s, offset) * dropOf(way, s);
+    height += raiseOf(kindAt(way.strips, way.reference, s, offset)) * dropOf(way, s);
     const tangent = new Vector3(tx, grade, tz);
     tangent.addScaledVector(normal, -tangent.dot(normal)).normalize();
     return { position: new Vector3(x, height, z), tangent, normal, right: new Vector3().crossVectors(tangent, normal) };
-  }
-
-  private raiseAt(s: number, offset: number): number {
-    const { strips, reference } = this.way;
-    const offsets = boundaries(strips, reference, s);
-    const i = strips.findIndex((strip, k) => stripWidth(strip, s) > 0 && offset >= (offsets[k] ?? 0) && offset <= (offsets[k + 1] ?? 0));
-    const strip = strips[i];
-    return strip ? RAISE[strip.kind] : 0;
   }
 
   private segmentAt(s: number): Segment {

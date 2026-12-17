@@ -126,8 +126,8 @@ export function goreCover(along: F, across: F, width: F): F {
   return max(hatch, edges);
 }
 
-/** Base colours of the surfaces, linear. */
-export const SURFACE = {
+/** Colours of the surfaces and paint, linear. */
+export const COLORS = {
   asphalt: vec3(0.032, 0.033, 0.036),
   cycle: vec3(0.16, 0.03, 0.022),
   paving: vec3(0.24, 0.23, 0.21),
@@ -138,16 +138,16 @@ export const SURFACE = {
   paint: vec3(0.8, 0.8, 0.76),
 } as const;
 
-/** The base colour and roughness of a strip of `kind`. */
-export function surfaceOf(kind: U): { color: Node<"vec3">; roughness: F } {
+/** The finish of a strip of `kind`: its base colour and roughness. */
+export function finishOf(kind: U): { color: Node<"vec3">; roughness: F } {
   const is = (...kinds: number[]) => kinds.map((k) => kind.equal(k)).reduce((a, b) => a.or(b));
   const color = select(
     is(STRIP_KINDS.cycle),
-    SURFACE.cycle,
+    COLORS.cycle,
     select(
       is(STRIP_KINDS.sidewalk),
-      SURFACE.paving,
-      select(is(STRIP_KINDS.median, STRIP_KINDS.verge, STRIP_KINDS.island), SURFACE.grass, select(is(STRIP_KINDS.track), SURFACE.ballast, SURFACE.asphalt)),
+      COLORS.paving,
+      select(is(STRIP_KINDS.median, STRIP_KINDS.verge, STRIP_KINDS.island), COLORS.grass, select(is(STRIP_KINDS.track), COLORS.ballast, COLORS.asphalt)),
     ),
   );
   const roughness = select(is(STRIP_KINDS.sidewalk), float(0.8), select(is(STRIP_KINDS.median, STRIP_KINDS.verge, STRIP_KINDS.island), float(1), float(0.93)));

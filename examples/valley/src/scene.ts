@@ -41,20 +41,19 @@ export function valleyScene(index: RoadIndex) {
 }
 
 /** Places to look from: a position and a target, x and z, each with a height above the ground. */
-export const views = {
-  street: { from: [-38, 9, -342], to: [0, 0, -300] },
-  roundabout: { from: [70, 50, 80], to: [0, 0, 0] },
-  exit: { from: [700, 26, 1262], to: [540, 0, 1282] },
-  railway: { from: [1064, 13, -770], to: [1112, 0, -672] },
-  bridge: { from: [1040, 4, 72], to: [1100, 6, 10] },
-  valley: { from: [-2600, 3200, 4600], to: [300, 0, 200] },
-} as const satisfies Record<string, { from: readonly [number, number, number]; to: readonly [number, number, number] }>;
+export const views = [
+  { name: "street", from: [-38, 9, -342], to: [0, 0, -300] },
+  { name: "roundabout", from: [70, 50, 80], to: [0, 0, 0] },
+  { name: "exit", from: [700, 26, 1262], to: [540, 0, 1282] },
+  { name: "railway", from: [1064, 13, -770], to: [1112, 0, -672] },
+  { name: "bridge", from: [1040, 4, 72], to: [1100, 6, 10] },
+  { name: "valley", from: [-2600, 3200, 4600], to: [300, 0, 200] },
+] as const satisfies readonly { name: string; from: readonly [number, number, number]; to: readonly [number, number, number] }[];
 
-export type ViewName = keyof typeof views;
+export type View = (typeof views)[number];
 
-/** Where view `name` looks from and to, heights above the ground made absolute. */
-export function placeOf(name: ViewName): { from: [number, number, number]; to: [number, number, number] } {
-  const { from, to } = views[name];
+/** Where `view` looks from and to, heights above the ground made absolute. */
+export function placeOf({ from, to }: View): { from: [number, number, number]; to: [number, number, number] } {
   const at = ([x, y, z]: readonly [number, number, number]): [number, number, number] => [x, terrain.height(x, z) + y, z];
   return { from: at(from), to: at(to) };
 }

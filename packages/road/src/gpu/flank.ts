@@ -4,7 +4,8 @@ import { FLANK_REACH } from "../terrain.js";
 import { ENTRY, FILLET, type Buffers } from "./buffers.js";
 import { corner, entryNode, isDraw, quadsNode } from "./draws.js";
 import { ground, junctionOf, segmentOf, wayOf } from "./records.js";
-import { drop, filletOf, frameAt, sectionAt, planeHeight, raiseOf, surface } from "./alignment.js";
+import { dropOf, frameAt, raiseOf, sample, sectionAt } from "./alignment.js";
+import { filletOf, junctionHeight } from "./junction.js";
 
 // What closes a way down to the ground at its outer edges: an embankment where it lies above the terrain, a cutting
 // where it lies below, the edge and underside of a deck where it lies high above; and the skirt under a plate's rim.
@@ -40,7 +41,7 @@ export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       If(arm.lessThan(junction.arms), () => {
         const fillet = filletOf(reads, junction, entry, arm);
         const point = fillet.at(float(vertexIndex.mod(per).div(6)).add(along).div(FILLET)).toVar();
-        const top = planeHeight(junction.plane, junction.centre, point);
+        const top = junctionHeight(reads, junction.mode, junction.plane, junction.centre, point);
         const bottom = ground(reads, point).sub(SINK * 2);
         position.assign(vec3(point.x, mix(top, bottom, across).sub(camera.y), point.y));
         const outward = normalize(point.sub(junction.centre));
@@ -58,8 +59,8 @@ export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       const frame = frameAt(segment, u);
       const lay = sectionAt(reads, way.section, frame.sampled, uint(0));
       const edge = select(right, lay.last, lay.first);
-      const shape = surface(reads, segment, way, frame, u, edge);
-      const top = shape.height.add(raiseOf(select(right, lay.lastKind, lay.firstKind)).mul(drop(way, frame.s))).toVar();
+      const shape = sample(reads, segment, way, frame, u, edge);
+      const top = shape.height.add(raiseOf(select(right, lay.lastKind, lay.firstKind)).mul(dropOf(way, frame.s))).toVar();
       const out = frame.right.mul(outward).toVar();
       const above = top.sub(ground(reads, shape.at.add(out.mul(1.5)))).toVar();
       const deck = above.greaterThan(DECK_ABOVE).toVar();

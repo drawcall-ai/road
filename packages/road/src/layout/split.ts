@@ -3,7 +3,7 @@ import type { PlanCurve, Tangent } from "../alignment/curve.js";
 import { boundaries, type LaidStrip } from "../alignment/section.js";
 import { cross, dot, endStation, rightOf, type Arm, type Side } from "./arms.js";
 import { goreBetween, type GoreEdge } from "./gore.js";
-import { endOf, fail, wayOf, type LaidJunction, type LaidWay } from "./laid.js";
+import { endOf, fail, wayAt, type LaidJunction, type LaidWay } from "./laid.js";
 
 // Ramps and turnouts: two through ways and a branch. The through ways meet on one heading, and the branch leaves (or
 // joins) tangentially, continuing the outermost strip of the through way opposite it: beside it at its inner edge for
@@ -77,12 +77,12 @@ export function meetSplit(junction: LaidJunction, split: Split, ways: readonly L
     // `along` travels along `heading` where it starts at the junction; the branch lies on `side` of it there.
     const flip = (side: 1 | -1): 1 | -1 => (side > 0 ? -1 : 1);
     const through: GoreEdge = {
-      way: wayOf(ways, split.along.way),
+      way: wayAt(ways, split.along.way),
       side: split.along.side,
       facing: split.along.side === "start" ? split.side : flip(split.side),
     };
     const edge: GoreEdge = {
-      way: wayOf(ways, split.branch.way),
+      way: wayAt(ways, split.branch.way),
       side: split.branch.side,
       facing: split.branch.side === "start" ? flip(split.side) : split.side,
     };
@@ -91,5 +91,5 @@ export function meetSplit(junction: LaidJunction, split: Split, ways: readonly L
   }
   junction.reach = Math.max(10, planar / 2);
   for (const arm of [split.along, split.opposite, split.branch])
-    Object.assign(endOf(wayOf(ways, arm.way), arm.side), { junction, trim: 0, planar, blend: 40, marks: 0 });
+    Object.assign(endOf(wayAt(ways, arm.way), arm.side), { junction, trim: 0, planar, blend: 40, marks: 0 });
 }

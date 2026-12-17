@@ -6,6 +6,7 @@ import {
   Renderer,
   Vector2,
   Vector3,
+  Vector4,
   type Camera,
   type ComputeNode,
   type LoadingManager,
@@ -154,9 +155,7 @@ export class Roads extends Object3D {
       camera.coordinateSystem,
       camera.reversedDepth,
     );
-    const target = renderer.getRenderTarget();
-    const height = target ? target.height : renderer.getSize(size).y;
-    const pixels = ((camera.projectionMatrix.elements[5] ?? 1) * height * Roads.quality) / 2;
+    const pixels = ((camera.projectionMatrix.elements[5] ?? 1) * drawingHeight(renderer) * Roads.quality) / 2;
     const ortho = "isOrthographicCamera" in camera && camera.isOrthographicCamera === true;
     const view = { eye, ahead: ahead.copy(eye).addScaledVector(this.velocity, LOOKAHEAD), frustum, pixels, ortho };
     const selection = select(this.root, view, this.terrain, this.frame);
@@ -243,6 +242,18 @@ export class Roads extends Object3D {
   }
 }
 
+/**
+ * The height `renderer` draws at now, which sizes on screen are measured in, as @drawcall/lod measures it: CSS pixels
+ * on the canvas, so that a high-density screen draws what a standard one does and pays for its extra pixels only in
+ * fill; pixels in a render target, except one the canvas's size, which stands in for it (three's output pass).
+ */
+function drawingHeight(renderer: Renderer): number {
+  const target = renderer.getRenderTarget() ?? renderer.getOutputRenderTarget();
+  if (!target) return renderer.getViewport(viewport).w;
+  const standsIn = target !== renderer.getOutputRenderTarget() && target.height === renderer.getDrawingBufferSize(size).y;
+  return target.viewport.w / (standsIn ? renderer.getPixelRatio() : 1);
+}
+
 /** Whether the scene `node` is in is being drawn into a shadow map, whose camera must not cull for the view. */
 function inShadowMap(node: Object3D): boolean {
   for (let at: Object3D | null = node; at; at = at.parent) {
@@ -256,6 +267,7 @@ const matrix = new Matrix4();
 const projection = new Matrix4();
 const frustum = new Frustum();
 const size = new Vector2();
+const viewport = new Vector4();
 const step = new Vector3();
 const ahead = new Vector3();
 const flat = new Vector3();

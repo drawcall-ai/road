@@ -3,8 +3,9 @@ import type { ComputeNode, Node } from "three/webgpu";
 import { JUNCTION, PLANE, SPAN, WAY } from "../format.js";
 import type { RoadRepeat } from "../repeats.js";
 import type { Buffers } from "./buffers.js";
-import { junctionOf, segmentOf, tileOf, wayOf } from "./records.js";
-import { drop, frameAt, kindAt, sectionAt, linearColor, raiseOf, solvePlane, surface } from "./alignment.js";
+import { junctionOf, linearColor, segmentOf, tileOf, wayOf } from "./records.js";
+import { dropOf, frameAt, kindAt, raiseOf, sample, sectionAt } from "./alignment.js";
+import { planeOf } from "./junction.js";
 
 // What an arriving tile needs computed once, rather than every frame: the planes of its junctions, which need the
 // terrain, and the instances of its repeats, which the app draws from the GPU. Each frame's work items run in passes:
@@ -40,13 +41,13 @@ export function planesPass(buffers: Buffers): ComputeNode {
           [way.end, WAY.endPlane],
         ] as const) {
           If(end.mode.notEqual(PLANE.none), () => {
-            reads.ways.element(item.y.mul(WAY.size).add(slot)).assign(vec4(solvePlane(reads, end.centre, end.reach, end.mode, end.y), 0));
+            reads.ways.element(item.y.mul(WAY.size).add(slot)).assign(vec4(planeOf(reads, end.centre, end.reach, end.mode, end.y), 0));
           });
         }
       });
       If(item.x.equal(WORK_KIND.junctionPlane), () => {
         const junction = junctionOf(reads, item.y);
-        const plane = solvePlane(reads, junction.centre, junction.reach, junction.mode, junction.y);
+        const plane = planeOf(reads, junction.centre, junction.reach, junction.mode, junction.y);
         reads.junctions.element(item.y.mul(JUNCTION.size).add(JUNCTION.solved)).assign(vec4(plane, junction.minPixels));
       });
     });
@@ -77,8 +78,8 @@ export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
           const u = station.sub(segment.s0).div(segment.length).clamp(0, 1).toVar();
           const frame = frameAt(segment, u);
           const offset = sectionAt(reads, way.section, frame.sampled, uint(0), place.y).anchor.add(place.z).toVar();
-          const spot = surface(reads, segment, way, frame, u, offset);
-          const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(drop(way, frame.s));
+          const spot = sample(reads, segment, way, frame, u, offset);
+          const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
           const position = vec3(spot.at.x, spot.height.add(raise).sub(reads.camera.y), spot.at.y).add(shift);
           const tangent = vec3(frame.tangent.x, 0, frame.tangent.y);
           const upright = look.y.equal(1);

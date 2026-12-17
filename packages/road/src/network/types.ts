@@ -21,12 +21,13 @@ export interface RoadNetwork {
  *   the outermost strip of the through way it continues, with a hatched gore between it and the other through way.
  * - `turnout`: like `ramp` for tracks: the branch starts at the centre of the outermost strip, with no gore.
  *
- * Every junction lies on a plane: the terrain's around it, or level at `y`. Ways near it blend into that plane.
+ * Ways meet on the junction's surface near it, and blend onto it from their own elevation: a plane tilted through the
+ * terrain around an intersection or roundabout, the terrain itself along a ramp or turnout, or level at `y`.
  */
 export interface Junction {
   id: string;
   at: Point;
-  /** Height of its plane, which is then level; it follows the terrain without. */
+  /** Height of a level surface for its ways to meet on, as at a bridge's end; the terrain's without. */
   y?: number;
   /** `intersection` by default. */
   kind?: "intersection" | "roundabout" | "ramp" | "turnout";

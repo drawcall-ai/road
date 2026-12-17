@@ -30,7 +30,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
   const junctionCount = buffers.junctions.capacity;
   const goreCount = buffers.gores.capacity;
 
-  /** Reserve `n` entries of `draw`'s list, returning the first; entries past its capacity are dropped. */
+  /** Reserve `n` entries of `draw`'s list, returning the first. Lists hold all the resident records can draw (see Buffers). */
   const reserve = (draw: Node<"uint">, n: Node<"uint"> | number) => atomicAdd(counts.element(draw), typeof n === "number" ? uint(n) : n).toVar();
   const put = (draw: Node<"uint">, at: Node<"uint">, entry: Node<"uint">) => {
     If(at.lessThan(capacityOf(buffers, draw)), () => {

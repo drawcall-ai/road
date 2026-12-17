@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Frustum, Matrix4, Vector3 } from "three/webgpu";
 import { bake } from "../../src/bake/index.js";
 import { byKind, type IndexFile } from "../../src/format.js";
@@ -64,6 +64,8 @@ it("draws the parent of a tile that fails to load, settles, and reports the fail
   expect(errors.map((error) => error.message)).toEqual(["offline"]);
   expect(loads.error?.message).toBe("offline");
   expect(selection.draw.some((node) => node.name === failing)).toBe(false);
+  const parent = `tile-${leaf[0] - 1}-${leaf[1] >> 1}-${leaf[2] >> 1}.bin`;
+  expect(selection.draw.some((node) => node.name === parent)).toBe(true);
 });
 
 it("makes room from the tiles used longest ago, never from those the view wants", async () => {
@@ -87,12 +89,18 @@ it("makes room from the tiles used longest ago, never from those the view wants"
   expect([...room.held].some((resident) => !first.has(resident.origin.join()))).toBe(true);
 });
 
-it("fails a tile that does not fit beside those the view needs", async () => {
+it("draws coarser tiles while the tiles a view needs do not fit, and warns once", async () => {
   const root = tileTree(file);
   const index = new RoadIndex(file, async (name) => outputs[name] ?? new Uint8Array());
   const errors: Error[] = [];
   const loads = new Loads(index, store(3), (error) => errors.push(error));
-  await settle(root, loads, view([0, 0], 300), 0);
-  expect(errors.length).toBeGreaterThan(0);
-  expect(errors[0]?.message).toMatch(/does not fit/);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  try {
+    const selection = await settle(root, loads, view([0, 0], 300), 0);
+    expect(selection.draw.length).toBeGreaterThan(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+  } finally {
+    warn.mockRestore();
+  }
+  expect(errors).toEqual([]);
 });

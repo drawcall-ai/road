@@ -66,7 +66,16 @@ export interface LaidNetwork {
   junctions: LaidJunction[];
 }
 
-/** Over how far a way blends from a junction's plane back to its own elevation. */
+/**
+ * What a junction's ways meet on near it: a level plane at its `y`; else, for a ramp or turnout, whose ways run on it
+ * for a long stretch, the ground itself; else a plane tilted through the terrain around it.
+ */
+export function surfaceOf({ y, kind }: LaidJunction): "level" | "ground" | "tilted" {
+  if (y !== undefined) return "level";
+  return kind === "ramp" || kind === "turnout" ? "ground" : "tilted";
+}
+
+/** Over how far a way blends from a junction's surface back to its own elevation. */
 export const BLEND = 30;
 
 /** A way's widest full width, every strip at its width. */
@@ -82,7 +91,7 @@ export function halvesOf(way: LaidWay, side: Side, s: number): { right: number; 
 
 export const endOf = (way: LaidWay, side: Side): End => (side === "start" ? way.start : way.end);
 
-export const wayOf = (ways: readonly LaidWay[], i: number): LaidWay => ways[i] ?? fail(`network: no way ${i}`);
+export const wayAt = (ways: readonly LaidWay[], i: number): LaidWay => ways[i] ?? fail(`network: no way ${i}`);
 
 export function fail(message: string): never {
   throw new Error(message);
