@@ -1,4 +1,5 @@
 import { markings } from "./markings.js";
+import { RAISE } from "../alignment/section.js";
 import type { Extrusion, Marking, OutlinePoint, Repeat, Section, Station, Strip } from "./types.js";
 
 // Sections of German roads and railways, built from strips, markings, extrusions and repeats. Each returns a fresh
@@ -156,12 +157,15 @@ export function track({ tracks = 1, electrified = true }: TrackOptions = {}): Se
   return { strips, extrusions, repeats, speed: 160, maxCant: 0.1 };
 }
 
-/** A kerb along `boundary`, facing the lane on its `side` side: -1 when the lane lies to its left. */
-function kerb(boundary: number, side: -1 | 1): Extrusion {
+/**
+ * A kerb along `boundary`, `height` above the road, facing the lane on its `side` side: -1 when the lane lies to its
+ * left. It stands 2 cm above a sidewalk by default.
+ */
+export function kerb(boundary: number, side: -1 | 1, height = RAISE.sidewalk + 0.02): Extrusion {
   const outline: OutlinePoint[] = [
     [0, 0],
-    [0, 0.14],
-    [0.18, 0.14],
+    [0, height],
+    [0.18, height],
   ];
   return { outline: side < 0 ? outline : mirror(outline), boundary, color: 0x9a978f, roughness: 0.85 };
 }

@@ -49,8 +49,9 @@ export interface Junction {
 }
 
 /**
- * A road or track between two junctions: from `from` through the via points to `to`. Its station runs from 0 at
- * `from`'s position along the curve.
+ * A road or track between two junctions: from `from` through the via points to `to`. Its station runs along the curve
+ * from 0 where the way starts: at `from`'s position, or for a ramp's or turnout's branch leaving there, at the point of
+ * the through way's lane or track it continues.
  */
 export interface Way {
   /** Names the way for `align`. */

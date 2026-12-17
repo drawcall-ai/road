@@ -1,8 +1,9 @@
-import type { Junction, OutlinePoint, Section } from "../network/types.js";
+import type { Junction, Section } from "../network/types.js";
 import { PlanCurve } from "../alignment/curve.js";
-import { FAR, layStrips } from "../alignment/section.js";
+import { FAR, layStrips, RAISE } from "../alignment/section.js";
 import { profile } from "../alignment/profile.js";
 import { markings } from "../network/markings.js";
+import { kerb } from "../network/presets.js";
 import { endStation, type Arm } from "./arms.js";
 import { BLEND, endOf, halvesOf, END_FLAGS, wayAt, type End, type LaidJunction, type LaidWay } from "./laid.js";
 
@@ -35,7 +36,8 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
     ],
     markings: [null, markings.edge, null],
     reference: 1,
-    extrusions: [{ outline: kerb, boundary: 1, color: 0x9a978f, roughness: 0.85 }],
+    // The island's kerb, 2 cm above it, facing the ring lane to its right.
+    extrusions: [kerb(1, 1, RAISE.island + 0.02)],
   };
   const curve = PlanCurve.circle(junction.at, inner);
   const end = (): End => ({ junction, trim: 0, planar: FAR, blend: BLEND, flags: 0 });
@@ -52,10 +54,3 @@ export function meetRoundabout(junction: LaidJunction, authored: Junction, arms:
     ring: true,
   };
 }
-
-/** A kerb along an island's edge, facing the ring lane to its right. */
-const kerb: readonly OutlinePoint[] = [
-  [-0.18, 0.17],
-  [0, 0.17],
-  [0, 0],
-];

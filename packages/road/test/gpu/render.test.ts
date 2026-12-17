@@ -48,6 +48,11 @@ it("draws roads once the tiles its view needs have arrived", async () => {
     expect(road).toBeGreaterThan(1000);
   }
   expect(roads.error).toBeUndefined();
+  // The leaves its views streamed placed lamps, counted live on the GPU as a Lod reads them.
+  const lamps = roads.repeats.get("lamp")?.clusters[0]?.liveCount.attribute;
+  if (!lamps) throw new Error("the town has no lamps");
+  const live = new Uint32Array(await gpu.renderer.getArrayBufferAsync(lamps));
+  expect(live.reduce((sum, count) => sum + count, 0)).toBeGreaterThan(0);
   // Disposed while still in the scene, it draws nothing more, nor what draws its repeats.
   roads.dispose();
   expect([...roads.repeats.values()].every((repeat) => !repeat.visible)).toBe(true);
