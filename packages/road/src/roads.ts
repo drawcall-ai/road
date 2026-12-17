@@ -1,7 +1,11 @@
 import {
+  Float32BufferAttribute,
   Frustum,
   Group,
+  InstancedBufferGeometry,
   Matrix4,
+  Mesh,
+  MeshBasicNodeMaterial,
   Object3D,
   Renderer,
   Vector2,
@@ -10,7 +14,6 @@ import {
   type Camera,
   type ComputeNode,
   type LoadingManager,
-  type Mesh,
   type MeshStandardNodeMaterial,
 } from "three/webgpu";
 import type { RoadIndex } from "./loader/road-index.js";
@@ -78,9 +81,10 @@ export class Roads extends Object3D {
   private readonly item: LoadingItem;
   private readonly root: TileNode;
   private readonly passes;
-  /** Holds the meshes at the camera's position, which they draw relative to. */
+  /** Holds the meshes at the camera's position, which they draw relative to; hidden until a renderer is accepted. */
   private readonly anchor = new Group();
   private readonly meshes: Mesh[];
+  private readonly sentinel = sentinel((renderer) => this.see(renderer));
   private renderer: Renderer | null = null;
   private failure: Error | undefined;
   /** Counts rounds in which each camera drawing the Roads updates it once: what a view used stays through the next. */
@@ -117,9 +121,11 @@ export class Roads extends Object3D {
     for (const mesh of [...surfaces, ...flanks]) mesh.receiveShadow = true;
     for (const mesh of extrusions) mesh.castShadow = mesh.receiveShadow = true;
     this.meshes = [...surfaces, ...flanks, ...extrusions];
-    for (const mesh of this.meshes) mesh.onBeforeRender = (renderer) => this.see(renderer);
+    // Their geometry only sizes their draws: nothing to hit.
+    for (const mesh of this.meshes) mesh.raycast = () => undefined;
     this.anchor.add(...this.meshes);
-    this.add(this.anchor, ...repeats);
+    this.anchor.visible = false;
+    this.add(this.anchor, this.sentinel, ...repeats);
   }
 
   /**
@@ -209,7 +215,7 @@ export class Roads extends Object3D {
     this.item.end();
     this.loads.dispose();
     this.buffers.dispose();
-    for (const mesh of this.meshes) mesh.geometry.dispose();
+    for (const mesh of [...this.meshes, this.sentinel]) mesh.geometry.dispose();
     for (const material of Object.values(this.materials)) material.dispose();
     for (const repeat of this.repeats.values()) repeat.dispose();
     this.passes.planes.dispose();
@@ -236,6 +242,7 @@ export class Roads extends Object3D {
         "Roads: needs full WebGPU, as its shaders read storage buffers while placing vertices, and this device offers only WebGPU's compatibility mode",
       );
     this.renderer = renderer;
+    this.anchor.visible = true;
   }
 
   /**
@@ -275,6 +282,24 @@ function inShadowMap(node: Object3D): boolean {
   }
   return false;
 }
+
+/**
+ * A mesh that draws nothing, whose draw tells the Roads which renderer draws it, as @drawcall/lod's does: the road
+ * meshes stay hidden until that renderer is accepted, so that no other backend builds or runs their pipelines. Shadow
+ * passes draw it too.
+ */
+function sentinel(see: (renderer: unknown) => void): Mesh {
+  const geometry = new InstancedBufferGeometry().setAttribute("position", new Float32BufferAttribute(new Float32Array(9), 3));
+  geometry.instanceCount = 0;
+  const mesh = new Mesh(geometry, SENTINEL_MATERIAL);
+  mesh.frustumCulled = false;
+  mesh.castShadow = true;
+  mesh.raycast = () => undefined;
+  mesh.onBeforeRender = (renderer) => see(renderer);
+  return mesh;
+}
+
+const SENTINEL_MATERIAL = new MeshBasicNodeMaterial();
 
 const matrix = new Matrix4();
 const projection = new Matrix4();

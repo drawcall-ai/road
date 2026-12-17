@@ -57,7 +57,8 @@ export function tileTree(file: IndexFile): TileNode {
     if (level === 0) continue;
     const parent = nodes.get(tileName(level - 1, x >> 1, z >> 1));
     const node = nodes.get(tileName(level, x, z));
-    if (parent && node) parent.children.push(node);
+    if (!parent || !node) throw new Error(`Roads: the index lists ${tileName(level, x, z)} without its parent`);
+    parent.children.push(node);
   }
   const root = nodes.get(tileName(0, 0, 0));
   if (!root) throw new Error("Roads: the index has no root tile");

@@ -70,10 +70,10 @@ export interface LaidNetwork {
 }
 
 /**
- * What a junction's ways meet on near it: a level plane at its `y`; else, for a ramp or turnout, whose ways run on it
- * for a long stretch, the ground itself; else a plane tilted through the terrain around it.
+ * What a junction's ways meet on near it, its bed: a level plane at its `y`; else, for a ramp or turnout, whose ways
+ * run on it for a long stretch, the ground itself; else a plane tilted through the terrain around it.
  */
-export function surfaceOf({ y, kind }: LaidJunction): "level" | "ground" | "tilted" {
+export function bedOf({ y, kind }: LaidJunction): "level" | "ground" | "tilted" {
   if (y !== undefined) return "level";
   return kind === "ramp" || kind === "turnout" ? "ground" : "tilted";
 }

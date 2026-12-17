@@ -41,7 +41,7 @@ export interface Junction {
   /**
    * Markings where the ways enter an intersection or roundabout: `signals` gives every lane a stop line and an arrow,
    * `priority` gives yield teeth to every way narrower than the widest, `none` gives nothing. A roundabout's entries
-   * always yield. By default `priority` where the ways differ in width, else `none`.
+   * always yield. By default `priority` where three or more ways meet and differ in width, else `none`.
    */
   control?: "signals" | "priority" | "none";
   /** Zebra crossings across every way entering an intersection or roundabout. */

@@ -1,7 +1,7 @@
 import { bezierPoint } from "../alignment/bezier.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
-import { surfaceOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { bedOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import {
   GORE,
   HEADER,
@@ -11,7 +11,7 @@ import {
   MAX_EXTRUSIONS,
   MAX_FACES,
   MAX_STRIPS,
-  SURFACE,
+  BED,
   sectionParts,
   SPAN,
   type Counts,
@@ -170,17 +170,17 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
 
 function endRecord(end: End, [ox, oz]: [number, number]): number[] {
   const { junction } = end;
-  if (!junction) return [0, 0, 0, SURFACE.none, 0, end.planar, end.blend, end.flags];
-  const mode = SURFACE[surfaceOf(junction)];
-  return [junction.at[0] - ox, junction.at[1] - oz, junction.reach, mode, junction.y ?? 0, end.planar, end.blend, end.flags];
+  if (!junction) return [0, 0, 0, BED.none, 0, end.planar, end.blend, end.flags];
+  const bed = BED[bedOf(junction)];
+  return [junction.at[0] - ox, junction.at[1] - oz, junction.reach, bed, junction.y ?? 0, end.planar, end.blend, end.flags];
 }
 
 function junctionRecord(junction: LaidJunction, [ox, oz]: [number, number]): number[] {
   const { plate } = junction;
   if (plate.length > MAX_ARMS) throw new Error(`junction ${junction.id}: a plate joins at most ${MAX_ARMS} ways, not ${plate.length}`);
   const record = [junction.at[0] - ox, junction.at[1] - oz, plate.length, 0];
-  const mode = SURFACE[surfaceOf(junction)];
-  record.push(junction.reach, junction.y ?? 0, mode, junction.width);
+  const bed = BED[bedOf(junction)];
+  record.push(junction.reach, junction.y ?? 0, bed, junction.width);
   // Only an intersection's plate draws by this size, and a plate joins roads.
   record.push(0, 0, 0, pixelsFor(junction.width, false));
   for (let i = 0; i < MAX_ARMS; i++) {

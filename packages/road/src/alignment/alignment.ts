@@ -2,7 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { bezierPoint, bezierTangent } from "./bezier.js";
 import { boundaries, RAISE, RING_LIFT, smoothstep, stripWidth, UNDER, type LaidStrip } from "./section.js";
 import { drawnRange, lagrange, type Segment } from "./segments.js";
-import { END_FLAGS, surfaceOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { END_FLAGS, bedOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import type { StripKind } from "../network/types.js";
 import { CLEARANCE, type Terrain } from "../terrain.js";
 
@@ -19,9 +19,9 @@ export function planeOf({ at: [x, z], y, reach }: LaidJunction, terrain: Terrain
   return [h(0, 0) + CLEARANCE, (h(reach, 0) - h(-reach, 0)) / (2 * reach), (h(0, reach) - h(0, -reach)) / (2 * reach)];
 }
 
-/** The height of `junction`'s surface (see `surfaceOf`) at (x, z). */
+/** The height of `junction`'s bed (see `bedOf`) at (x, z). */
 export function junctionHeight(junction: LaidJunction, terrain: Terrain, x: number, z: number): number {
-  if (surfaceOf(junction) === "ground") return terrain.height(x, z) + CLEARANCE;
+  if (bedOf(junction) === "ground") return terrain.height(x, z) + CLEARANCE;
   const [y, gx, gz] = planeOf(junction, terrain);
   return y + gx * (x - junction.at[0]) + gz * (z - junction.at[1]);
 }
@@ -29,7 +29,7 @@ export function junctionHeight(junction: LaidJunction, terrain: Terrain, x: numb
 /** The normal of `junction`'s surface at (x, z). */
 export function junctionNormal(junction: LaidJunction, terrain: Terrain, x: number, z: number): Vector3 {
   const [, gx, gz] =
-    surfaceOf(junction) === "ground"
+    bedOf(junction) === "ground"
       ? [0, (terrain.height(x + 1, z) - terrain.height(x - 1, z)) / 2, (terrain.height(x, z + 1) - terrain.height(x, z - 1)) / 2]
       : planeOf(junction, terrain);
   return new Vector3(-gx, 1, -gz).normalize();

@@ -84,3 +84,42 @@ it("stops when another renderer draws it, reporting why outside the render, and 
   expect(() => gpu.renderer.render(scene, camera)).not.toThrow();
   roads.dispose();
 });
+
+it("draws in a shadow map what the camera's view drew, leaving the view's draws as they were", async () => {
+  const manager = new LoadingManager();
+  let loading = false;
+  manager.onStart = () => (loading = true);
+  manager.onLoad = () => (loading = false);
+  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  // A sun whose shadow camera sees only a few metres: culling for it would leave the view nearly empty.
+  const sun = new DirectionalLight(0xffffff, 2);
+  sun.position.set(10, 50, 10);
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -5;
+  sun.shadow.camera.right = sun.shadow.camera.top = 5;
+  const scene = new Scene().add(new AmbientLight(0xffffff, 1.2), sun, roads);
+  camera.position.set(30, 45, -60);
+  camera.lookAt(0, 0, 0);
+  const frame = async () => {
+    gpu.renderer.render(scene, camera);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  };
+  const drawn = async () => {
+    await frame();
+    await frame();
+    while (loading) await frame();
+    await frame();
+    const pixels = await gpu.canvas.readPixels();
+    let road = 0;
+    for (let i = 0; i < pixels.length; i += 4) if ((pixels[i + 3] ?? 0) > 0) road++;
+    return road;
+  };
+  const without = await drawn();
+  sun.castShadow = true;
+  gpu.renderer.shadowMap.enabled = true;
+  try {
+    expect(await drawn()).toBeGreaterThan(without * 0.95);
+  } finally {
+    gpu.renderer.shadowMap.enabled = false;
+  }
+  roads.dispose();
+});

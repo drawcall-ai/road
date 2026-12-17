@@ -61,7 +61,7 @@ export interface MotorwayOptions {
 }
 
 /**
- * A dual carriageway (RQ 31): 3.75 m lanes, hard shoulders, and a grass median with a crash barrier, delineator posts
+ * A dual carriageway: 3.75 m lanes, hard shoulders, and a grass median with a crash barrier, delineator posts
  * named `post` every 50 m along both edges. The way's direction is the right carriageway's.
  */
 export function motorway({ lanes = 3, extra, shoulder }: MotorwayOptions = {}): Section {

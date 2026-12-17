@@ -1,7 +1,7 @@
 import { float, normalize, select, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
-import { JUNCTION, SURFACE } from "../format.js";
+import { JUNCTION, BED } from "../format.js";
 import { ground, type JunctionRecord, type Bindings } from "./records.js";
 
 // A junction's surface in TSL, as alignment/alignment.ts specifies it: a level plane, a plane tilted through the
@@ -13,28 +13,28 @@ type V3 = Node<"vec3">;
 type U = Node<"uint">;
 
 /** The plane of a junction around `centre`: level at `y`, or through the terrain with its mean slope (y gx gz), as `planeOf` makes it. */
-export function planeOf(bindings: Bindings, centre: V2, reach: F, mode: F, y: F): V3 {
+export function planeOf(bindings: Bindings, centre: V2, reach: F, bed: F, y: F): V3 {
   const at = (dx: F | number, dz: F | number) => ground(bindings, centre.add(vec2(dx, dz)));
   const tilted = vec3(
     at(0, 0).add(CLEARANCE),
     at(reach, 0).sub(at(reach.negate(), 0)).div(reach.mul(2)),
     at(0, reach).sub(at(0, reach.negate())).div(reach.mul(2)),
   );
-  return select(mode.equal(SURFACE.level), vec3(y, 0, 0), tilted);
+  return select(bed.equal(BED.level), vec3(y, 0, 0), tilted);
 }
 
 /** The height of a junction's surface at `point`, as `junctionHeight`: its plane (y gx gz around `centre`), or the ground. */
-export const junctionHeight = (bindings: Bindings, mode: F, plane: V3, centre: V2, point: V2): F =>
+export const junctionHeight = (bindings: Bindings, bed: F, plane: V3, centre: V2, point: V2): F =>
   select(
-    mode.equal(SURFACE.ground),
+    bed.equal(BED.ground),
     ground(bindings, point).add(CLEARANCE),
     plane.x.add(plane.y.mul(point.x.sub(centre.x))).add(plane.z.mul(point.y.sub(centre.y))),
   );
 
 /** The normal of a junction's surface at `point`, as `junctionNormal`. */
-export function junctionNormal(bindings: Bindings, mode: F, plane: V3, point: V2): V3 {
+export function junctionNormal(bindings: Bindings, bed: F, plane: V3, point: V2): V3 {
   const at = (dx: number, dz: number) => ground(bindings, point.add(vec2(dx, dz)));
-  const slope = select(mode.equal(SURFACE.ground), vec2(at(1, 0).sub(at(-1, 0)), at(0, 1).sub(at(0, -1))).mul(0.5), plane.yz);
+  const slope = select(bed.equal(BED.ground), vec2(at(1, 0).sub(at(-1, 0)), at(0, 1).sub(at(0, -1))).mul(0.5), plane.yz);
   return normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
 }
 

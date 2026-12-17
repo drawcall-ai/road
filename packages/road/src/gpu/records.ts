@@ -76,7 +76,7 @@ export function wayOf(bindings: Bindings, index: U, tile: TileRecord) {
     const p = at(place);
     const b = at(blend);
     const solved = at(plane);
-    return { centre: p.xy.add(tile.origin), reach: p.z, mode: p.w, y: b.x, planar: b.y, blend: b.z, flags: uint(b.w), plane: solved.xyz };
+    return { centre: p.xy.add(tile.origin), reach: p.z, bed: p.w, y: b.x, planar: b.y, blend: b.z, flags: uint(b.w), plane: solved.xyz };
   };
   return {
     length: head.x,
@@ -106,7 +106,7 @@ export function junctionOf(bindings: Bindings, index: U) {
     arms: uint(head.z),
     reach: shape.x,
     y: shape.y,
-    mode: shape.z,
+    bed: shape.z,
     width: shape.w,
     plane: solved.xyz,
     minPixels: solved.w,

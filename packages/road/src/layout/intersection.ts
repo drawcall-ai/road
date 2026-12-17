@@ -37,7 +37,8 @@ export function meetIntersection(junction: LaidJunction, authored: Junction, arm
     next.trim = Math.max(next.trim, (right + left * Math.cos(angle)) / Math.sin(angle) + corner);
   });
   const widest = Math.max(...legs.map((leg) => leg.width));
-  const control = authored.control ?? (legs.some((leg) => leg.width < widest - 0.5) ? "priority" : "none");
+  // Narrower ways yield where ways cross, not where one way bends into another.
+  const control = authored.control ?? (legs.length > 2 && legs.some((leg) => leg.width < widest - 0.5) ? "priority" : "none");
   const crossings = authored.crossings ? END_FLAGS.zebra : 0;
   for (const { arm, way, width, trim: cut } of legs) {
     const trim = Math.min(cut, 0.45 * way.curve.length);

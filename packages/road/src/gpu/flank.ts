@@ -41,7 +41,7 @@ export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       If(arm.lessThan(junction.arms), () => {
         const fillet = filletOf(bindings, junction, entry, arm);
         const point = fillet.at(float(vertexIndex.mod(per).div(6)).add(along).div(FILLET)).toVar();
-        const top = junctionHeight(bindings, junction.mode, junction.plane, junction.centre, point);
+        const top = junctionHeight(bindings, junction.bed, junction.plane, junction.centre, point);
         const bottom = ground(bindings, point).sub(SINK * 2);
         position.assign(vec3(point.x, mix(top, bottom, across).sub(camera.y), point.y));
         const outward = normalize(point.sub(junction.centre));

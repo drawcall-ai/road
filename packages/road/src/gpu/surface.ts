@@ -16,9 +16,9 @@ import { STRIP_KINDS } from "../alignment/section.js";
 
 /** TSL nodes of the surface, for the app's own additions to its material (see `Roads.surfaceNodes`). */
 export interface SurfaceNodes {
-  /** Metres along the way. */
+  /** Metres along the way; on a gore, metres along the gore; 0 on a plate. */
   station: Node<"float">;
-  /** Metres right of the way's curve. */
+  /** Metres right of the way's curve; 0 on plates and gores. */
   offset: Node<"float">;
   /** The surface's kind, numbered as `STRIP_KINDS`: a strip's, or a junction's plate or gore. */
   kind: Node<"uint">;
@@ -89,10 +89,10 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
           // Both kinds of triangle run centre, then the corner further round, then the nearer one: they face up.
           const rim = select(triangle.equal(0), select(k.equal(1), fillet.start, fillet.mouth), select(k.equal(1), fillet.at(k1), fillet.at(k0)));
           const point = select(k.equal(0), junction.centre, rim);
-          position.assign(vec3(point.x, junctionHeight(bindings, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
+          position.assign(vec3(point.x, junctionHeight(bindings, junction.bed, junction.plane, junction.centre, point).sub(camera.y), point.y));
         });
         c.assign(uvec4(STRIP_KINDS.plate, 0, 0, 0));
-        normal.assign(junctionNormal(bindings, junction.mode, junction.plane, junction.centre));
+        normal.assign(junctionNormal(bindings, junction.bed, junction.plane, junction.centre));
       })
       .Else(() => {
         const { gores } = bindings;
@@ -109,10 +109,10 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
         const point = mix(from, to, across);
         const width = to.sub(from).length();
         const direction = normalize(last.sub(first));
-        position.assign(vec3(point.x, junctionHeight(bindings, junction.mode, junction.plane, junction.centre, point).sub(camera.y), point.y));
+        position.assign(vec3(point.x, junctionHeight(bindings, junction.bed, junction.plane, junction.centre, point).sub(camera.y), point.y));
         a.assign(vec4(point.sub(first.add(tile.origin)).dot(direction), across.mul(width), width, 0));
         c.assign(uvec4(STRIP_KINDS.gore, 0, 0, 0));
-        normal.assign(junctionNormal(bindings, junction.mode, junction.plane, point));
+        normal.assign(junctionNormal(bindings, junction.bed, junction.plane, point));
       });
     return position;
   })();

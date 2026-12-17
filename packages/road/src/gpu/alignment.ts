@@ -1,7 +1,7 @@
 import { float, If, Loop, mix, normalize, select, smoothstep, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
-import { SURFACE } from "../format.js";
+import { BED } from "../format.js";
 import { ABRUPT, RAISE, RING_LIFT, STRIP_KINDS, UNDER } from "../alignment/section.js";
 import { END_FLAGS } from "../layout/laid.js";
 import { ground, stripOf, styleOf, type Bindings, type SegmentRecord, type WayRecord } from "./records.js";
@@ -64,7 +64,7 @@ function reference(bindings: Bindings, segment: SegmentRecord, u: F): F {
 
 /** How much the junction at `end` counts at `distance` from that end, as `endWeight`. */
 const endWeight = (end: End, distance: F): F =>
-  select(end.mode.notEqual(SURFACE.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
+  select(end.bed.notEqual(BED.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
 
 /** The surface at `offset` from the curve at the frame's `u`, as `Alignment.sample`: point, height and normal, before raised strips. */
 export function sample(bindings: Bindings, segment: SegmentRecord, way: WayRecord, frame: Frame, u: F, offset: F) {
@@ -88,8 +88,8 @@ export function sample(bindings: Bindings, segment: SegmentRecord, way: WayRecor
     [way.end, wEnd],
   ] as const) {
     If(weight.greaterThan(0), () => {
-      height.assign(mix(height, junctionHeight(bindings, end.mode, end.plane, end.centre, at), weight));
-      normal.assign(normalize(mix(normal, junctionNormal(bindings, end.mode, end.plane, at), weight)));
+      height.assign(mix(height, junctionHeight(bindings, end.bed, end.plane, end.centre, at), weight));
+      normal.assign(normalize(mix(normal, junctionNormal(bindings, end.bed, end.plane, at), weight)));
     });
   }
   const under = (end: End, weight: F) => select(end.flags.bitAnd(END_FLAGS.under).notEqual(0), weight.mul(UNDER), float(0));
