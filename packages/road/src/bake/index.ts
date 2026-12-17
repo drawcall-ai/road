@@ -68,10 +68,14 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
   const outputs: Record<string, Uint8Array> = {};
   const entries = new Map<string, TileEntry>();
   const most: Counts = byKind(() => 0);
+  const total: Counts = byKind(() => 0);
   for (const [name, content] of contents) {
     const summary = encodeTile(content, tables);
     outputs[name] = summary.bytes;
-    for (const kind of KINDS) most[kind] = Math.max(most[kind], summary.counts[kind]);
+    for (const kind of KINDS) {
+      most[kind] = Math.max(most[kind], summary.counts[kind]);
+      total[kind] += summary.counts[kind];
+    }
     const { level, x, z } = content;
     entries.set(name, [
       level,
@@ -111,7 +115,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
     strips: laid.ways.reduce((most, way) => Math.max(most, way.strips.length), 0),
     extrusions: laid.ways.reduce((most, way) => Math.max(most, way.section.extrusions?.length ?? 0), 0),
   };
-  const index: IndexFile = { grid, tiles: [...entries.values()], ...tables.tables, most, largest };
+  const index: IndexFile = { grid, tiles: [...entries.values()], ...tables.tables, most, total, largest };
   outputs["index.json"] = new TextEncoder().encode(JSON.stringify(index));
   return outputs;
 }

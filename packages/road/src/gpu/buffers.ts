@@ -1,7 +1,7 @@
 import { IndirectStorageBufferAttribute, StorageBufferAttribute, Vector3, Vector4 } from "three/webgpu";
 import { storage, uniform } from "three/tsl";
 import type { IndexFile } from "../format.js";
-import { GORE, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, SEGMENT, SPAN, WAY } from "../format.js";
+import { GORE, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, SEGMENT, SPAN, WAY, type Kind } from "../format.js";
 import type { Terrain } from "../terrain.js";
 import { Pool } from "./pool.js";
 import { TILE_STRIDE, type Bindings } from "./records.js";
@@ -12,7 +12,7 @@ import { TILE_STRIDE, type Bindings } from "./records.js";
 
 /** Tiles resident at once: what the tile table holds. */
 export const MAX_TILES = 192;
-/** Tile-sized shares of each pool: how many of the largest tiles fit at once. */
+/** Tile-sized shares of each pool: how many of the largest tiles fit at once, unless all tiles together take less. */
 const SHARES = 48;
 /** Leaf tiles whose repeats are placed at once. */
 export const REPEAT_BLOCKS = 48;
@@ -89,6 +89,8 @@ export class Buffers {
     shift: uniform(new Vector3()),
     /** The first and last work item of a pass. */
     work: uniform(new Vector4()),
+    /** Where the cull pass's segments, junctions and gores end: at each pool's last record taken. */
+    regions: uniform(new Vector3()),
   };
   /** The pools as render pipelines read them. */
   readonly render: Bindings;
@@ -96,13 +98,15 @@ export class Buffers {
   readonly compute: Bindings;
 
   constructor(index: IndexFile, terrain: Terrain) {
-    const { most } = index;
-    this.segments = new Pool(Math.max(most.segments, 1) * SHARES, SEGMENT.size);
-    this.ways = new Pool(Math.max(most.ways, 1) * SHARES, WAY.size);
-    this.sections = new Pool(Math.max(most.sections, 1) * SHARES, 1);
-    this.junctions = new Pool(Math.max(most.junctions, 1) * SHARES, JUNCTION.size);
-    this.gores = new Pool(Math.max(most.gores, 1) * SHARES, GORE.size);
-    this.spans = new Pool(Math.max(most.spans, 1) * REPEAT_BLOCKS, SPAN.size);
+    // Every tile at once, with a largest tile's room to spare for gaps between ranges, if that takes less.
+    const { most, total } = index;
+    const room = (kind: Kind, shares: number) => Math.max(Math.min(most[kind] * shares, total[kind] + most[kind]), 1);
+    this.segments = new Pool(room("segments", SHARES), SEGMENT.size);
+    this.ways = new Pool(room("ways", SHARES), WAY.size);
+    this.sections = new Pool(room("sections", SHARES), 1);
+    this.junctions = new Pool(room("junctions", SHARES), JUNCTION.size);
+    this.gores = new Pool(room("gores", SHARES), GORE.size);
+    this.spans = new Pool(room("spans", REPEAT_BLOCKS), SPAN.size);
     this.styles = new StorageBufferAttribute(new Float32Array(index.styles.flat()), 4);
     this.outlines = new StorageBufferAttribute(new Float32Array(padded(index.outlines)), 4);
     this.work = new StorageBufferAttribute(

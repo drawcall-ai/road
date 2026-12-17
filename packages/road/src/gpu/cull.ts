@@ -21,14 +21,20 @@ const FLANK_PIXELS = 3;
 /** Size on screen below which an extrusion is left out. */
 const EXTRUSION_PIXELS = 0.5;
 
+/** Bound the cull pass to the records tiles took, as `regions` says; how many work items it runs. */
+export function cullRegions(buffers: Buffers): number {
+  const { segments, junctions, gores } = buffers;
+  const ends = [segments.end, segments.end + junctions.end, segments.end + junctions.end + gores.end] as const;
+  buffers.uniforms.regions.value.set(...ends);
+  return Math.max(ends[2], 1);
+}
+
 export function cullPass(buffers: Buffers): ComputeNode {
   const bindings = buffers.compute;
   const lists = storage(buffers.lists, "uint", 0).setName("roadLists");
   const counts = storage(buffers.counts, "uint", 0).setName("roadCounts").toAtomic();
-  const { camera, pixels, ortho, frustum } = buffers.uniforms;
-  const segmentCount = buffers.segments.capacity;
-  const junctionCount = buffers.junctions.capacity;
-  const goreCount = buffers.gores.capacity;
+  const { camera, pixels, ortho, frustum, regions } = buffers.uniforms;
+  const [segmentsEnd, junctionsEnd, goresEnd] = [uint(regions.x), uint(regions.y), uint(regions.z)];
 
   /** Reserve `n` entries of `draw`'s list, returning the first. Lists hold all the resident records can draw (see Buffers). */
   const reserve = (draw: Node<"uint">, n: Node<"uint"> | number) => atomicAdd(counts.element(draw), typeof n === "number" ? uint(n) : n).toVar();
@@ -49,7 +55,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
 
   return Fn(() => {
     const i = instanceIndex.toVar();
-    If(i.lessThan(uint(segmentCount)), () => {
+    If(i.lessThan(segmentsEnd), () => {
       const tileSlot = uint(bindings.segments.element(i.mul(SEGMENT.size).add(SEGMENT.weight)).w);
       If(tileSlot.lessThan(uint(MAX_TILES)), () => {
         const segment = segmentOf(bindings, i);
@@ -119,8 +125,8 @@ export function cullPass(buffers: Buffers): ComputeNode {
         });
       });
     })
-      .ElseIf(i.lessThan(uint(segmentCount + junctionCount)), () => {
-        const j = i.sub(uint(segmentCount)).toVar();
+      .ElseIf(i.lessThan(junctionsEnd), () => {
+        const j = i.sub(segmentsEnd).toVar();
         const tileSlot = uint(bindings.junctions.element(j.mul(JUNCTION.size).add(JUNCTION.head)).w);
         If(tileSlot.lessThan(uint(MAX_TILES)), () => {
           const junction = junctionOf(bindings, j);
@@ -140,8 +146,8 @@ export function cullPass(buffers: Buffers): ComputeNode {
           });
         });
       })
-      .ElseIf(i.lessThan(uint(segmentCount + junctionCount + goreCount)), () => {
-        const g = i.sub(uint(segmentCount + junctionCount)).toVar();
+      .ElseIf(i.lessThan(goresEnd), () => {
+        const g = i.sub(junctionsEnd).toVar();
         const head = bindings.gores.element(g.mul(GORE.size).add(GORE.head)).toVar();
         const tileSlot = uint(head.z);
         If(tileSlot.lessThan(uint(MAX_TILES)), () => {

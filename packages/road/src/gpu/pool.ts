@@ -19,6 +19,12 @@ export class Pool {
     this.free = capacity > 0 ? [[0, capacity]] : [];
   }
 
+  /** Where the last range taken ends: no record past it belongs to a tile. */
+  get end(): number {
+    const last = this.free.at(-1);
+    return last && last[0] + last[1] === this.capacity ? last[0] : this.capacity;
+  }
+
   /** The first record of a free range of `records`, taken; null if none is long enough. */
   take(records: number): number | null {
     if (records === 0) return 0;

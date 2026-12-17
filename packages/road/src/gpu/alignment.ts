@@ -4,7 +4,7 @@ import { CLEARANCE } from "../terrain.js";
 import { PLANE } from "../format.js";
 import { RAISE, STRIP_KINDS } from "../alignment/section.js";
 import { MARKS } from "../layout/laid.js";
-import { ground, stripOf, styleOf, type Bindings, type Segment, type Way } from "./records.js";
+import { ground, stripOf, styleOf, type Bindings, type SegmentRecord, type WayRecord } from "./records.js";
 import { junctionHeight, junctionNormal, rightOf } from "./junction.js";
 
 // The CPU specification of alignment/alignment.ts, written again in TSL, its functions named alike: a segment's
@@ -15,7 +15,7 @@ type F = Node<"float">;
 type V2 = Node<"vec2">;
 type V3 = Node<"vec3">;
 type U = Node<"uint">;
-type End = Way["start"];
+type End = WayRecord["start"];
 
 export const lagrange = (v: V3, u: F): F =>
   v.x
@@ -43,7 +43,7 @@ export function bezier([p0, p1, p2, p3]: readonly [V2, V2, V2, V2], u: F): { poi
 }
 
 /** Where the segment is at `u`: point, tangent, right, station, and the station strip widths are sampled at. */
-export function frameAt(segment: Segment, u: F) {
+export function frameAt(segment: SegmentRecord, u: F) {
   const { point, tangent } = bezier(segment.points, u);
   const s = segment.s0.add(segment.length.mul(u)).toVar();
   // Widths are sampled 2 mm inside a segment, so that a strip starting or ending abruptly at its end is whole or absent.
@@ -51,10 +51,10 @@ export function frameAt(segment: Segment, u: F) {
   return { point: point.toVar(), tangent: tangent.toVar(), right: rightOf(tangent).toVar(), s, sampled };
 }
 
-export type Frame = ReturnType<typeof frameAt>;
+type Frame = ReturnType<typeof frameAt>;
 
 /** The height of the way's own profile at the curve, at `u`: the terrain, the absolute profile, or a blend. */
-function reference(bindings: Bindings, segment: Segment, u: F): F {
+function reference(bindings: Bindings, segment: SegmentRecord, u: F): F {
   const { point } = bezier(segment.points, u);
   const terrain = ground(bindings, point).add(CLEARANCE);
   return mix(terrain, lagrange(segment.height, u), lagrange(segment.weight, u));
@@ -65,7 +65,7 @@ const endWeight = (end: End, distance: F): F =>
   select(end.mode.notEqual(PLANE.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
 
 /** The surface at `offset` from the curve at the frame's `u`, as `Alignment.sample`: point, height and normal, before raised strips. */
-export function sample(bindings: Bindings, segment: Segment, way: Way, frame: Frame, u: F, offset: F) {
+export function sample(bindings: Bindings, segment: SegmentRecord, way: WayRecord, frame: Frame, u: F, offset: F) {
   const { point, tangent, right, s } = frame;
   const step = float(1).div(segment.length);
   const before = u.sub(step).max(0);
@@ -90,7 +90,7 @@ export function sample(bindings: Bindings, segment: Segment, way: Way, frame: Fr
 }
 
 /** How much of raised strips' height remains at station `s`, as `dropOf`: kerbs drop to the road at plates and rings. */
-export function dropOf(way: Way, s: F): F {
+export function dropOf(way: WayRecord, s: F): F {
   const at = (end: End, distance: F, trim: F) => select(end.marks.bitAnd(MARKS.drop).notEqual(0), smoothstep(trim, trim.add(2), distance), float(1));
   return at(way.start, s, way.drawStart).mul(at(way.end, way.length.sub(s), way.length.sub(way.drawEnd)));
 }

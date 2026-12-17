@@ -2,7 +2,7 @@ import { afterAll, expect, it } from "vitest";
 import { bake } from "../../src/bake/index.js";
 import { SEGMENT, WAY, type IndexFile } from "../../src/format.js";
 import { Buffers, DRAWS, drawIndex, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
-import { cullPass, drawsPass } from "../../src/gpu/cull.js";
+import { cullPass, cullRegions, drawsPass } from "../../src/gpu/cull.js";
 import { planesPass } from "../../src/gpu/prepare.js";
 import { isResident, TileStore } from "../../src/gpu/tiles.js";
 import { RoadRepeat } from "../../src/repeats.js";
@@ -42,7 +42,7 @@ it("draws what a resident tile's records hold, and nothing of the records no til
   const work = tiles.takeWork();
   uniforms.work.value.set(work.planes[0], work.planes[1], 0, 0);
   await gpu.renderer.computeAsync(planesPass(buffers), work.planes[1]);
-  await gpu.renderer.computeAsync(cullPass(buffers), buffers.segments.capacity + buffers.junctions.capacity + buffers.gores.capacity);
+  await gpu.renderer.computeAsync(cullPass(buffers), cullRegions(buffers));
   await gpu.renderer.computeAsync(drawsPass(buffers), 1);
   const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
   const drawn = (prefix: string) => DRAWS.filter((draw) => draw.startsWith(prefix)).reduce((sum, draw) => sum + (args[drawIndex(draw) * 4 + 1] ?? 0), 0);

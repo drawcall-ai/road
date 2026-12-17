@@ -56,7 +56,7 @@ export class TileStore {
     this.clears = repeats.map(() => []);
     this.buffers.tiles.array.fill(0);
     // No tile owns a record yet: the cull pass skips them all.
-    for (const kind of ["segments", "junctions", "gores"] as const) this.stampAll(kind, 0, this.buffers[kind].capacity, NO_TILE);
+    for (const kind of ["segments", "junctions", "gores"] as const) this.stampRange(kind, 0, this.buffers[kind].capacity, NO_TILE);
   }
 
   /** Copy `file`, a tile's bytes, into the pools; what it lacks if the table, a pool or a repeat's blocks lack room, taking nothing then. */
@@ -206,11 +206,11 @@ export class TileStore {
   }
 
   private stamp(resident: Resident, value: number): void {
-    for (const kind of ["segments", "junctions", "gores"] as const) this.stampAll(kind, ...resident.ranges[kind], value);
+    for (const kind of ["segments", "junctions", "gores"] as const) this.stampRange(kind, ...resident.ranges[kind], value);
   }
 
   /** Stamp `value` as the owning tile slot of `kind`'s records [start, start + records). */
-  private stampAll(kind: "segments" | "junctions" | "gores", start: number, records: number, value: number): void {
+  private stampRange(kind: "segments" | "junctions" | "gores", start: number, records: number, value: number): void {
     const at = { segments: SEGMENT.weight * 4 + 3, junctions: JUNCTION.head * 4 + 3, gores: GORE.head * 4 + 2 }[kind];
     this.buffers[kind].stamp(start, records, at, value);
   }

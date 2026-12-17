@@ -49,7 +49,7 @@ function styleCover(styles: StorageBufferNode<"vec4">, style: U, d: F, s: F, aaA
 }
 
 /** The painted layer of a strip, as `x` across it from its left edge: inputs from the strip's varyings. */
-export interface StripPaint {
+interface StripPaint {
   styles: StorageBufferNode<"vec4">;
   kind: U;
   /** 1 along the way, -1 against. */

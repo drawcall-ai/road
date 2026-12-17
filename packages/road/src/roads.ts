@@ -19,7 +19,7 @@ import { RoadRepeat } from "./repeats.js";
 import { Buffers, REPEAT_BLOCKS } from "./gpu/buffers.js";
 import { TileStore } from "./gpu/tiles.js";
 import { livePass, placePass, planesPass } from "./gpu/prepare.js";
-import { cullPass, drawsPass } from "./gpu/cull.js";
+import { cullPass, cullRegions, drawsPass } from "./gpu/cull.js";
 import { drawMeshes } from "./gpu/draws.js";
 import { surfaceMaterial, type SurfaceNodes } from "./gpu/surface.js";
 import { flankMaterial } from "./gpu/flank.js";
@@ -191,8 +191,7 @@ export class Roads extends Object3D {
         if (live) this.run(live, range);
       }
     });
-    const { segments, junctions, gores } = this.buffers;
-    renderer.compute(this.passes.cull, segments.capacity + junctions.capacity + gores.capacity);
+    renderer.compute(this.passes.cull, cullRegions(this.buffers));
     renderer.compute(this.passes.draws, 1);
 
     this.anchor.position.copy(eye);

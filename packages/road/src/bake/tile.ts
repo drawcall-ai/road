@@ -33,7 +33,7 @@ export interface TileContent {
 }
 
 /** What the index records of a tile besides its address. */
-export interface TileSummary {
+interface TileSummary {
   bytes: Uint8Array;
   /** Its geometry's extent in x and z. */
   box: [number, number, number, number];
@@ -116,7 +116,8 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
     if (junction.y !== undefined) height(junction.y);
     else follows = true;
     if (!close || !junction.gore) return;
-    goreData.push(local, junction.gore.pairs.length, 0, 0);
+    if (junction.gore.pairs.length !== GORE.points) throw new Error(`junction ${junction.id}: a gore has ${GORE.points} pairs of points`);
+    goreData.push(local, 0, 0, 0);
     for (const [[ax, az], [bx, bz]] of junction.gore.pairs) goreData.push(ax - ox, az - oz, bx - ox, bz - oz);
   });
 

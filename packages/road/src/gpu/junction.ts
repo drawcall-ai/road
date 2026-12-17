@@ -2,7 +2,7 @@ import { float, normalize, select, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
 import { JUNCTION, PLANE } from "../format.js";
-import { ground, type Junction, type Bindings } from "./records.js";
+import { ground, type JunctionRecord, type Bindings } from "./records.js";
 
 // A junction's surface in TSL, as alignment/alignment.ts specifies it: a level plane, a plane tilted through the
 // terrain around it, or the ground itself; and the rim of an intersection's plate.
@@ -44,7 +44,7 @@ export const rightOf = (tangent: V2): V2 => vec2(tangent.y.negate(), tangent.x);
  * The rim of a junction's plate past arm `arm`: from its right corner round to the next arm's left corner, on a
  * quadratic through where their edges meet, and the arm's left corner, which closes its mouth.
  */
-export function filletOf(bindings: Bindings, junction: Junction, index: U, arm: U) {
+export function filletOf(bindings: Bindings, junction: JunctionRecord, index: U, arm: U) {
   const armOf = (i: U) => {
     const base = index.mul(JUNCTION.size).add(JUNCTION.arms).add(i.mul(2));
     const p = bindings.junctions.element(base).toVar();

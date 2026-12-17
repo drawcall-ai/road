@@ -39,7 +39,7 @@ export interface LaidWay {
 }
 
 /** A way's end at a plate, as the plate draws its mouth: centre point, direction away, half widths to its right and left. */
-export interface PlateArm {
+interface PlateArm {
   at: Point;
   away: Point;
   right: number;

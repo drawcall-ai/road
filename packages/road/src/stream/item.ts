@@ -15,7 +15,7 @@ const LOOK_MS = 16;
  * layer no camera tests, out of the scene) ends its item; its next update starts it again.
  */
 export class LoadingItem {
-  private holding: LoadingManager | undefined;
+  private held = false;
   /** The round in which each camera's view last missed tiles. */
   private readonly lacking = new Map<object, number>();
   private updated = false;
@@ -34,7 +34,7 @@ export class LoadingItem {
     else this.lacking.delete(camera);
     for (const [view, last] of this.lacking) if (last < round - 1) this.lacking.delete(view);
     this.hold(this.lacking.size > 0);
-    if (this.holding && !this.looking) {
+    if (this.held && !this.looking) {
       this.renders = renderer.info.render.calls;
       this.look(renderer);
     }
@@ -59,16 +59,10 @@ export class LoadingItem {
   }
 
   private hold(held: boolean): void {
-    if (held === (this.holding !== undefined)) return;
-    const { name } = this;
-    if (held) {
-      const manager = (this.holding = this.manager);
-      queueMicrotask(() => manager.itemStart(name));
-      return;
-    }
-    const manager = this.holding;
-    this.holding = undefined;
-    if (manager) queueMicrotask(() => manager.itemEnd(name));
+    if (held === this.held) return;
+    this.held = held;
+    const { manager, name } = this;
+    queueMicrotask(() => (held ? manager.itemStart(name) : manager.itemEnd(name)));
   }
 
   private look(renderer: Renders): void {
@@ -76,7 +70,7 @@ export class LoadingItem {
     this.updated = false;
     const timer: unknown = setTimeout(() => {
       this.looking = false;
-      if (!this.holding) return;
+      if (!this.held) return;
       const renders = renderer.info.render.calls;
       if (renders !== this.renders && !this.updated) return this.end();
       this.renders = renders;

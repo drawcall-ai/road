@@ -10,7 +10,7 @@ import { measure, type TileNode } from "./tree.js";
 /** Screen-space error, in pixels, above which a tile gives way to its children. */
 const MAX_ERROR = 1;
 
-export interface View {
+interface View {
   eye: Vector3;
   /** Where the camera will be shortly, at its current velocity. */
   ahead: Vector3;
@@ -20,7 +20,7 @@ export interface View {
   ortho: boolean;
 }
 
-export interface Refinement {
+interface Refinement {
   draw: TileNode[];
   /** Tiles to load, most needed first. */
   want: TileNode[];

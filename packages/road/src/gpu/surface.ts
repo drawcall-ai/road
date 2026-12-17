@@ -106,7 +106,7 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
         const { along, across } = corner(vertexIndex);
         const pair = gores.element(base.add(GORE.pairs).add(vertexIndex.div(6)).add(uint(along))).toVar();
         const first = gores.element(base.add(GORE.pairs)).xy;
-        const last = gores.element(base.add(GORE.pairs).add(uint(head.y)).sub(1)).xy;
+        const last = gores.element(base.add(GORE.pairs + GORE.points - 1)).xy;
         const from = pair.xy.add(tile.origin);
         const to = pair.zw.add(tile.origin);
         const point = mix(from, to, across);

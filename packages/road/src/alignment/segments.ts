@@ -7,7 +7,7 @@ import type { LaidWay } from "../layout/laid.js";
 // interpolates quadratically. Ends are exact samples of continuous functions, so segments meet without steps, also
 // across levels of detail where both split at the same station.
 
-export type Triple = readonly [number, number, number];
+type Triple = readonly [number, number, number];
 
 export interface Segment {
   bezier: Bezier;

@@ -5,7 +5,7 @@
 // exact f32 values, colours as their 24-bit sRGB hex.
 
 /** The format's version: bump it with any change to what a bake writes, which bakes every network again. */
-export const FORMAT = 1;
+export const FORMAT = 2;
 
 /** The tile pyramid: a quadtree over the network's square, from its root at level 0 to its leaves. */
 export interface Grid {
@@ -44,11 +44,15 @@ export const byKind = <T>(value: (kind: Kind) => T): Record<Kind, T> => ({
 /** Records of each kind in a tile. */
 export type Counts = Record<Kind, number>;
 
-/** What `index.json` holds: the pyramid, its tiles, the tables every tile shares, and the most of each record any tile holds. */
+/**
+ * What `index.json` holds: the pyramid, its tiles, the tables every tile shares, and the most of each record any tile
+ * holds and all tiles hold together.
+ */
 export interface IndexFile extends Tables {
   grid: Grid;
   tiles: TileEntry[];
   most: Counts;
+  total: Counts;
   /** The most strips and extrusions any section has, which bound what a segment draws. */
   largest: { strips: number; extrusions: number };
 }
@@ -153,7 +157,7 @@ export const JUNCTION = {
 export const GORE = {
   points: 24,
   size: 25,
-  /** junction count tile (stamped on loading) */
+  /** junction - tile (stamped on loading) */
   head: 0,
   pairs: 1,
 } as const;

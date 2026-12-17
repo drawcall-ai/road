@@ -38,7 +38,7 @@ export function tileOf(bindings: Bindings, slot: U) {
   return { origin: head.xy, shown: head.z, segments: uint(bases.x), ways: uint(bases.y), sections: uint(bases.z), junctions: uint(bases.w) };
 }
 
-export type Tile = ReturnType<typeof tileOf>;
+export type TileRecord = ReturnType<typeof tileOf>;
 
 /** Segment `slot` of the segment pool, with its tile, and the way and section it belongs to. */
 export function segmentOf(bindings: Bindings, slot: U) {
@@ -65,10 +65,10 @@ export function segmentOf(bindings: Bindings, slot: U) {
   };
 }
 
-export type Segment = ReturnType<typeof segmentOf>;
+export type SegmentRecord = ReturnType<typeof segmentOf>;
 
 /** Way `index` of the way pool, its ends relative to the camera through its tile's origin. */
-export function wayOf(bindings: Bindings, index: U, tile: Tile) {
+export function wayOf(bindings: Bindings, index: U, tile: TileRecord) {
   const at = (k: number) => bindings.ways.element(index.mul(WAY.size).add(k)).toVar();
   const head = at(WAY.head);
   const drawn = at(WAY.drawn);
@@ -92,7 +92,7 @@ export function wayOf(bindings: Bindings, index: U, tile: Tile) {
   };
 }
 
-export type Way = ReturnType<typeof wayOf>;
+export type WayRecord = ReturnType<typeof wayOf>;
 
 /** Junction `index` of the junction pool, relative to the camera. */
 export function junctionOf(bindings: Bindings, index: U) {
@@ -113,7 +113,7 @@ export function junctionOf(bindings: Bindings, index: U) {
   };
 }
 
-export type Junction = ReturnType<typeof junctionOf>;
+export type JunctionRecord = ReturnType<typeof junctionOf>;
 
 /** Strip `i` of the section at `section`, at station `s`: its width there, kind and travel direction. */
 export function stripOf(bindings: Bindings, section: U, i: U, s: F) {

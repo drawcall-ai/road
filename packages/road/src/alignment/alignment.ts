@@ -10,7 +10,7 @@ import { CLEARANCE, type Terrain } from "../terrain.js";
 // gpu/alignment.ts and gpu/junction.ts write the same in TSL, their functions named alike, and a test compares them.
 
 /** A junction's plane: height at its centre and slope along x and z. */
-export type Plane = readonly [y: number, gx: number, gz: number];
+type Plane = readonly [y: number, gx: number, gz: number];
 
 /** The plane of `junction` on `terrain`: level at its height, or through the terrain at its centre with the terrain's mean slope there. */
 export function planeOf({ at: [x, z], y, reach }: LaidJunction, terrain: Terrain): Plane {
