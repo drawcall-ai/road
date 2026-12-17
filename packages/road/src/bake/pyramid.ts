@@ -61,8 +61,8 @@ export const pixelsFor = (width: number, railway: boolean): number => (railway ?
 /** Whether level `level` keeps `way`: it does where the way could still draw at the distances the level draws from. */
 export const keeps = (grid: Grid, level: number, way: LaidWay): boolean => widthOf(way) >= minPixels(way) * errorOf(grid, level);
 
-/** The stations where `way`'s curve crosses a grid line of the leaves, each with the line's index, for `crossings`. */
-export function leafCrossings(grid: Grid, way: LaidWay): { s: number; line: number }[] {
+/** The stations where `way`'s curve crosses a grid line of the leaves, each with the line's index, for `cuts`. */
+export function leafCuts(grid: Grid, way: LaidWay): { s: number; line: number }[] {
   const { curve } = way;
   const cell = tileSize(grid, grid.leaves);
   const index = (s: number): [number, number] => {
@@ -92,6 +92,6 @@ export function leafCrossings(grid: Grid, way: LaidWay): { s: number; line: numb
   return found;
 }
 
-/** The crossings at level `level`: its grid lines are every 2^(leaves - level)-th line of the leaves. */
-export const crossings = (grid: Grid, level: number, leaf: readonly { s: number; line: number }[]): number[] =>
+/** The stations where segments are cut at level `level`: its grid lines are every 2^(leaves - level)-th line of the leaves. */
+export const cuts = (grid: Grid, level: number, leaf: readonly { s: number; line: number }[]): number[] =>
   leaf.filter(({ line }) => line % 2 ** (grid.leaves - level) === 0).map(({ s }) => s);

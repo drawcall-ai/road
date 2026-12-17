@@ -2,7 +2,7 @@ import type { RoadNetwork } from "../network/types.js";
 import { layNetwork } from "../layout/network.js";
 import type { LaidJunction, LaidWay } from "../layout/laid.js";
 import { segmentsOf } from "../alignment/segments.js";
-import { crossings, detailOf, errorOf, gridOf, keeps, leafCrossings, tileSize } from "./pyramid.js";
+import { cuts, detailOf, errorOf, gridOf, keeps, leafCuts, tileSize } from "./pyramid.js";
 import { TableBuilder } from "./tables.js";
 import { encodeTile, midpoint, type TileContent } from "./tile.js";
 import { byKind, KINDS, tileName, type Counts, type IndexFile, type TileEntry, TILE } from "../format.js";
@@ -32,7 +32,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
   const tables = new TableBuilder();
   // Every repeat name first: each tile's header counts instances for all of them.
   for (const way of laid.ways) for (const repeat of way.section.repeats ?? []) tables.repeat(repeat);
-  const leaf = laid.ways.map((way) => leafCrossings(grid, way));
+  const leaf = laid.ways.map((way) => leafCuts(grid, way));
   const waysOf = new Map<LaidJunction, LaidWay[]>();
   for (const way of laid.ways)
     for (const end of [way.start, way.end]) {
@@ -59,7 +59,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
     const detail = detailOf(grid, level);
     laid.ways.forEach((way, i) => {
       if (!keeps(grid, level, way)) return;
-      for (const segment of segmentsOf(way, crossings(grid, level, leaf[i] ?? []), detail)) tileAt(level, ...midpoint(segment)).segments.push({ way, segment });
+      for (const segment of segmentsOf(way, cuts(grid, level, leaf[i] ?? []), detail)) tileAt(level, ...midpoint(segment)).segments.push({ way, segment });
     });
     for (const junction of laid.junctions)
       if ((waysOf.get(junction) ?? []).some((way) => keeps(grid, level, way))) tileAt(level, ...junction.at).junctions.push(junction);

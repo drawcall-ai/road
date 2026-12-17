@@ -44,7 +44,7 @@ A junction is a point, so complex interchanges are built from these: ramps, ways
 
 ## Sections and markings
 
-`street`, `motorway`, `ramp` and `track` return fresh sections of German roads and railways; change them, or write your own. Lanes get the end markings a junction asks for, painted only on lanes driving towards that end. Markings sit on strip boundaries, so a strip that tapers out brings its neighbours' markings together, and dashes run along the station, never restarting at tiles. `markings` holds the German styles; a marking of your own is a plain object.
+`street`, `motorway`, `ramp` and `track` return fresh sections of German roads and railways; change them, or write your own. Lanes get the end markings a junction asks for: stop lines, yield lines and arrows only on lanes driving towards that end, zebra crossings across every lane. Markings sit on strip boundaries, so a strip that tapers out brings its neighbours' markings together, and dashes run along the station, never restarting at tiles. `markings` holds the German styles; a marking of your own is a plain object.
 
 To mirror an extrusion's outline, as for a kerb on the other side, negate its x and reverse its points, so that its faces still face out. Repeats of one name share one set of instances across every section that names it.
 

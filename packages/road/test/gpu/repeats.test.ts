@@ -1,6 +1,6 @@
 import { afterAll, expect, it } from "vitest";
 import { Vector3 } from "three/webgpu";
-import { Alignment } from "../../src/index.js";
+import { Alignment } from "../../src/alignment/alignment.js";
 import { finestWays } from "../../src/align.js";
 import { bake } from "../../src/bake/index.js";
 import { HEADER, SEGMENT, SPAN, type IndexFile } from "../../src/format.js";

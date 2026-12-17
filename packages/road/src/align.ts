@@ -3,7 +3,7 @@ import { layNetwork } from "./layout/network.js";
 import type { LaidWay } from "./layout/laid.js";
 import { segmentsOf, type Segment } from "./alignment/segments.js";
 import { Alignment } from "./alignment/alignment.js";
-import { crossings, detailOf, gridOf, leafCrossings } from "./bake/pyramid.js";
+import { cuts, detailOf, gridOf, leafCuts } from "./bake/pyramid.js";
 
 /**
  * Every way of `network` laid out as the finest tiles draw it, by id: authored ids, `way-<index>` for ways without
@@ -23,5 +23,5 @@ export function finestWays(network: RoadNetwork): { way: LaidWay; segments: Segm
   const laid = layNetwork(network);
   const grid = gridOf(laid);
   const detail = detailOf(grid, grid.leaves);
-  return laid.ways.map((way) => ({ way, segments: segmentsOf(way, crossings(grid, grid.leaves, leafCrossings(grid, way)), detail) }));
+  return laid.ways.map((way) => ({ way, segments: segmentsOf(way, cuts(grid, grid.leaves, leafCuts(grid, way)), detail) }));
 }

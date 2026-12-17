@@ -98,7 +98,7 @@ export class Roads extends Object3D {
     this.repeats = new Map(repeats.map((repeat) => [repeat.name, repeat]));
     this.store = new TileStore(this.buffers, repeats);
     this.root = tileTree(index.file);
-    this.loads = new Loads(index, this.store, () => this.item.fail());
+    this.loads = new Loads(index, this.store, () => this.item.report());
     this.passes = {
       planes: planesPass(this.buffers),
       place: repeats.map((repeat) => placePass(this.buffers, repeat)),
@@ -197,14 +197,14 @@ export class Roads extends Object3D {
 
     this.anchor.position.copy(eye);
     this.anchor.updateMatrixWorld();
-    this.item.sync(renderer, !refinement.complete || this.loads.busy);
+    this.item.sync(renderer, camera, this.round, !refinement.complete || this.loads.busy);
   }
 
   /** Free its GPU buffers, materials and meshes, its repeats' instances among them. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.item.hold(false);
+    this.item.end();
     this.loads.dispose();
     this.buffers.dispose();
     for (const mesh of this.meshes) mesh.geometry.dispose();

@@ -9,5 +9,5 @@ export { RoadRepeat, type RepeatCluster, type RoadRepeatEventMap } from "./repea
 export type { SurfaceNodes } from "./gpu/surface.js";
 export { STRIP_KINDS } from "./alignment/section.js";
 export { align } from "./align.js";
-export { Alignment, type RoadFrame } from "./alignment/alignment.js";
+export type { Alignment, RoadFrame } from "./alignment/alignment.js";
 export { flatTerrain, type Terrain } from "./terrain.js";

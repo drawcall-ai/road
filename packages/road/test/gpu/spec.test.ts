@@ -1,7 +1,7 @@
 import { afterAll, expect, it } from "vitest";
 import { float, Fn, If, instanceIndex, storage, uint, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type Node } from "three/webgpu";
-import { Alignment } from "../../src/index.js";
+import { Alignment } from "../../src/alignment/alignment.js";
 import { finestWays } from "../../src/align.js";
 import { bake } from "../../src/bake/index.js";
 import { SEGMENT, type IndexFile } from "../../src/format.js";

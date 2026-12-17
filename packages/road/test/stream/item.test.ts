@@ -11,10 +11,11 @@ it("ends its item once renders pass without an update, and holds it again on the
   manager.itemEnd = () => void events.push("end");
   const renderer = { info: { render: { calls: 0 } } };
   const item = new LoadingItem("Roads", manager);
+  const camera = {};
   // Each render updates it while it is drawn.
   for (let i = 0; i < 8; i++) {
     renderer.info.render.calls++;
-    item.sync(renderer, true);
+    item.sync(renderer, camera, 0, true);
     await new Promise((resolve) => setTimeout(resolve, 8));
   }
   expect(events).toEqual(["start"]);
@@ -23,7 +24,41 @@ it("ends its item once renders pass without an update, and holds it again on the
   await frame();
   await frame();
   expect(events).toEqual(["start", "end"]);
-  item.sync(renderer, true);
+  item.sync(renderer, camera, 0, true);
   await Promise.resolve();
   expect(events).toEqual(["start", "end", "start"]);
+});
+
+it("stays held while any camera's view misses tiles, and ends once every view of the round has them", async () => {
+  const events: string[] = [];
+  const manager = new LoadingManager();
+  manager.itemStart = () => void events.push("start");
+  manager.itemEnd = () => void events.push("end");
+  const renderer = { info: { render: { calls: 0 } } };
+  const item = new LoadingItem("Roads", manager);
+  const [main, minimap] = [{}, {}];
+  // The main view misses tiles for three rounds, the minimap has all it needs.
+  for (let round = 0; round < 3; round++) {
+    item.sync(renderer, main, round, true);
+    item.sync(renderer, minimap, round, false);
+  }
+  await Promise.resolve();
+  expect(events).toEqual(["start"]);
+  item.sync(renderer, main, 3, false);
+  item.sync(renderer, minimap, 3, false);
+  await Promise.resolve();
+  expect(events).toEqual(["start", "end"]);
+});
+
+it("reports a tile's failure without ending the item", async () => {
+  const events: string[] = [];
+  const manager = new LoadingManager();
+  manager.itemStart = () => void events.push("start");
+  manager.itemEnd = () => void events.push("end");
+  manager.itemError = () => void events.push("error");
+  const item = new LoadingItem("Roads", manager);
+  item.sync({ info: { render: { calls: 0 } } }, {}, 0, true);
+  item.report();
+  await Promise.resolve();
+  expect(events).toEqual(["start", "error"]);
 });
