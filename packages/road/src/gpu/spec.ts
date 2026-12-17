@@ -1,130 +1,26 @@
-import { float, If, Loop, mix, normalize, select, smoothstep, uint, vec2, vec3 } from "three/tsl";
-import type { Node, StorageBufferNode, UniformNode } from "three/webgpu";
-import { CLEARANCE, type Terrain } from "../terrain.js";
-import { JUNCTION, PLANE, SEGMENT, WAY, sectionParts } from "../layout.js";
+import { float, If, Loop, mix, normalize, select, smoothstep, step, uint, vec2, vec3 } from "three/tsl";
+import type { Node } from "three/webgpu";
+import { CLEARANCE } from "../terrain.js";
+import { JUNCTION, PLANE } from "../layout.js";
 import { RAISE, STRIP_KINDS } from "../alignment/section.js";
-import { MARKS } from "../junction/network.js";
+import { MARKS } from "../junction/laid.js";
+import { ground, stripOf, styleOf, type Junction, type Reads, type Segment, type Way } from "./records.js";
 
-// The CPU specification of alignment/alignment.ts, written again in TSL: decode a segment, its way and section from
-// the pools, and evaluate the surface at a parameter and offset. Everything is relative to the camera: x and z from
-// each tile's origin moved by the camera, y absolute, the terrain read at the camera's position plus the offset.
-
-/** What every road shader reads. */
-export interface Reads {
-  segments: StorageBufferNode<"vec4">;
-  ways: StorageBufferNode<"vec4">;
-  sections: StorageBufferNode<"vec4">;
-  junctions: StorageBufferNode<"vec4">;
-  gores: StorageBufferNode<"vec4">;
-  /** Per tile slot: origin relative to the camera, drawn; then bases of segments, ways, sections and junctions. */
-  tiles: StorageBufferNode<"vec4">;
-  styles: StorageBufferNode<"vec4">;
-  outlines: StorageBufferNode<"vec4">;
-  /** The camera's position in the Roads' space. */
-  camera: UniformNode<"vec3">;
-  terrain: Terrain;
-}
+// The CPU specification of alignment/alignment.ts, written again in TSL: the surface of a segment at a parameter and
+// an offset, its strips' layout, and a junction's plane and plate. Everything is relative to the camera: x and z
+// through each tile's origin, y absolute, the terrain read at the camera's position plus the offset.
 
 type F = Node<"float">;
 type V2 = Node<"vec2">;
 type V3 = Node<"vec3">;
 type U = Node<"uint">;
-
-export const TILE_STRIDE = 2;
-
-/** Terrain height under `point`, a position relative to the camera. */
-export const ground = (reads: Reads, point: V2): F => reads.terrain.heightNode(reads.camera.x.add(point.x), reads.camera.z.add(point.y));
-
-/** A tile's origin relative to the camera, whether it draws, and its bases in the pools (records; sections in vec4s). */
-export function tileOf(reads: Reads, slot: U) {
-  const head = reads.tiles.element(slot.mul(TILE_STRIDE)).toVar();
-  const bases = reads.tiles.element(slot.mul(TILE_STRIDE).add(1)).toVar();
-  return { origin: head.xy, drawn: head.z, segments: uint(bases.x), ways: uint(bases.y), sections: uint(bases.z), junctions: uint(bases.w) };
-}
-
-export type Tile = ReturnType<typeof tileOf>;
-
-/** Segment `slot` of the segment pool, with its tile, and the way and section it belongs to. */
-export function segmentOf(reads: Reads, slot: U) {
-  const at = (k: number) => reads.segments.element(slot.mul(SEGMENT.size).add(k)).toVar();
-  const p01 = at(SEGMENT.p01);
-  const p23 = at(SEGMENT.p23);
-  const span = at(SEGMENT.span);
-  const height = at(SEGMENT.height);
-  const weight = at(SEGMENT.weight);
-  const cant = at(SEGMENT.cant);
-  const tileSlot = uint(weight.w).toVar();
-  const tile = tileOf(reads, tileSlot);
-  const o = tile.origin;
-  return {
-    tileSlot,
-    tile,
-    points: [p01.xy.add(o), p01.zw.add(o), p23.xy.add(o), p23.zw.add(o)] as const,
-    s0: span.x,
-    length: span.y,
-    way: tile.ways.add(uint(span.z)),
-    mask: uint(span.w),
-    height: height.xyz,
-    taper: height.w,
-    weight: weight.xyz,
-    cant: cant.xyz,
-  };
-}
-
-export type Segment = ReturnType<typeof segmentOf>;
-
-/** Way `index` of the way pool, its ends relative to the camera through its tile's origin. */
-export function wayOf(reads: Reads, index: U, tile: Tile) {
-  const at = (k: number) => reads.ways.element(index.mul(WAY.size).add(k)).toVar();
-  const head = at(WAY.head);
-  const drawn = at(WAY.drawn);
-  const end = (place: number, blend: number, plane: number) => {
-    const p = at(place);
-    const b = at(blend);
-    const solved = at(plane);
-    return { centre: p.xy.add(tile.origin), reach: p.z, mode: p.w, y: b.x, planar: b.y, blend: b.z, marks: uint(b.w), plane: solved.xyz };
-  };
-  return {
-    length: head.x,
-    section: tile.sections.add(uint(head.y)),
-    width: head.z,
-    minPixels: head.w,
-    drawStart: drawn.x,
-    drawEnd: drawn.y,
-    mergedKind: drawn.z,
-    ring: drawn.w,
-    start: end(WAY.start, WAY.startBlend, WAY.startPlane),
-    end: end(WAY.end, WAY.endBlend, WAY.endPlane),
-  };
-}
-
-export type Way = ReturnType<typeof wayOf>;
 type End = Way["start"];
-
-/** Junction `index` of the junction pool, relative to the camera. */
-export function junctionOf(reads: Reads, index: U) {
-  const head = reads.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.head)).toVar();
-  const plane = reads.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.plane)).toVar();
-  const solved = reads.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.solved)).toVar();
-  const tile = tileOf(reads, uint(head.w));
-  return {
-    tile,
-    centre: head.xy.add(tile.origin),
-    arms: uint(head.z),
-    reach: plane.x,
-    y: plane.y,
-    mode: plane.z,
-    width: plane.w,
-    plane: solved.xyz,
-    minPixels: solved.w,
-  };
-}
 
 /**
  * The rim of a junction's plate past arm `arm`: from its right corner round to the next arm's left corner, on a
  * quadratic through where their edges meet, and the arm's left corner, which closes its mouth.
  */
-export function filletOf(reads: Reads, junction: ReturnType<typeof junctionOf>, index: U, arm: U) {
+export function filletOf(reads: Reads, junction: Junction, index: U, arm: U) {
   const armOf = (i: U) => {
     const base = index.mul(JUNCTION.size).add(JUNCTION.arms).add(i.mul(2));
     const p = reads.junctions.element(base).toVar();
@@ -219,7 +115,7 @@ function reference(reads: Reads, segment: Segment, u: F): F {
 
 /** How much the plane of `end` counts at station `s`, `distance` from that end. */
 const endWeight = (end: End, distance: F): F =>
-  select(end.mode.greaterThan(0.5), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
+  select(end.mode.notEqual(PLANE.none), float(1).sub(smoothstep(end.planar, end.planar.add(end.blend), distance)), float(0));
 
 /** The surface at `offset` from the curve at the frame's `u`: height and normal, before raised strips. */
 export function surface(reads: Reads, segment: Segment, way: Way, frame: Frame, u: F, offset: F) {
@@ -277,43 +173,32 @@ export function layout(reads: Reads, section: U, s: F, strip: U, at: F = float(0
   const firstKind = float(-1).toVar();
   const lastKind = float(-1).toVar();
   Loop({ start: uint(0), end: count, type: "uint", condition: "<" }, ({ i }) => {
-    const a = reads.sections.element(section.add(1).add(i.mul(2))).toVar();
-    const b = reads.sections.element(section.add(2).add(i.mul(2))).toVar();
-    const width = a.x
-      .mul(smoothstep(a.y, a.z, s))
-      .mul(float(1).sub(smoothstep(a.w, b.x, s)))
-      .toVar();
+    const { width, kind: kindOf, direction: directionOf } = stripOf(reads, section, i, s);
     If(i.equal(refIndex), () => void centre.assign(edge.add(refShare.mul(width))));
     If(i.equal(atIndex), () => void anchor.assign(edge.add(atShare.mul(width))));
     If(i.equal(strip), () => {
       left.assign(edge);
       right.assign(edge.add(width));
-      kind.assign(b.y);
-      direction.assign(b.z);
+      kind.assign(kindOf);
+      direction.assign(directionOf);
     });
     If(i.add(1).equal(strip), () => void previous.assign(width));
     If(i.equal(strip.add(1)), () => void next.assign(width));
     If(width.greaterThan(0), () => {
-      If(firstKind.lessThan(0), () => void firstKind.assign(b.y));
-      lastKind.assign(b.y);
+      If(firstKind.lessThan(0), () => void firstKind.assign(kindOf));
+      lastKind.assign(kindOf);
     });
     edge.addAssign(width);
   });
   If(refIndex.greaterThanEqual(count), () => void centre.assign(edge));
   If(atIndex.greaterThanEqual(count), () => void anchor.assign(edge));
-  const markings = section.add(sectionParts(0, 0).markings).add(count.mul(2));
-  const style = (j: U) => {
-    const four = reads.sections.element(markings.add(j.div(4))).toVar();
-    const k = j.mod(4);
-    return uint(select(k.equal(0), four.x, select(k.equal(1), four.y, select(k.equal(2), four.z, four.w))));
-  };
   const styleAt = (offset: number) =>
     select(
       strip
         .add(offset)
         .greaterThanEqual(1)
         .and(strip.add(offset).lessThanEqual(count.add(1))),
-      style(strip.add(offset).sub(1)),
+      styleOf(reads, section, count, strip.add(offset).sub(1)),
       uint(0),
     );
   const styles = styleAt(0).bitOr(styleAt(1).shiftLeft(8)).bitOr(styleAt(2).shiftLeft(16)).bitOr(styleAt(3).shiftLeft(24));
@@ -343,28 +228,25 @@ export function kindAt(reads: Reads, section: U, s: F, offset: F): F {
   const edge = first.toVar();
   const kind = float(-1).toVar();
   Loop({ start: uint(0), end: count, type: "uint", condition: "<" }, ({ i }) => {
-    const a = reads.sections.element(section.add(1).add(i.mul(2))).toVar();
-    const b = reads.sections.element(section.add(2).add(i.mul(2))).toVar();
-    const width = a.x
-      .mul(smoothstep(a.y, a.z, s))
-      .mul(float(1).sub(smoothstep(a.w, b.x, s)))
-      .toVar();
+    const strip = stripOf(reads, section, i, s);
     If(
-      width
+      strip.width
         .greaterThan(0)
         .and(kind.lessThan(0))
         .and(offset.greaterThanEqual(edge))
-        .and(offset.lessThanEqual(edge.add(width))),
-      () => void kind.assign(b.y),
+        .and(offset.lessThanEqual(edge.add(strip.width))),
+      () => void kind.assign(strip.kind),
     );
-    edge.addAssign(width);
+    edge.addAssign(strip.width);
   });
   return kind;
 }
 
-/** Unpacks a 24-bit sRGB hex into linear RGB. */
+/** Unpacks a 24-bit sRGB hex into linear RGB, as three's Color does. */
 export function linearColor(hex: F): V3 {
   const value = uint(hex);
-  const srgb = vec3(float(value.shiftRight(16).bitAnd(255)), float(value.shiftRight(8).bitAnd(255)), float(value.bitAnd(255))).div(255);
-  return srgb.pow(vec3(2.2));
+  const srgb = vec3(float(value.shiftRight(16).bitAnd(255)), float(value.shiftRight(8).bitAnd(255)), float(value.bitAnd(255)))
+    .div(255)
+    .toVar();
+  return mix(srgb.div(12.92), srgb.add(0.055).div(1.055).pow(vec3(2.4)), step(vec3(0.04045), srgb));
 }

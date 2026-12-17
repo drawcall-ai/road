@@ -1,0 +1,89 @@
+import type { Junction, Point, Section } from "../network/types.js";
+import type { PlanCurve } from "../alignment/curve.js";
+import { boundaries, type LaidStrip } from "../alignment/section.js";
+import type { Profile } from "../alignment/profile.js";
+import type { Side } from "./arms.js";
+import type { Gore } from "./gore.js";
+
+// The network laid out: every way's plan curve, strips, elevation and cant, and how each of its ends meets its
+// junction; every junction's plane, plate and gore.
+
+/** End markings at a way's end, as bits. */
+export const MARKS = { stop: 1, yield: 2, zebra: 4, arrows: 8, drop: 16 } as const;
+
+/** How a way's end meets its junction. */
+export interface End {
+  /** None for a dead end, where nothing blends. */
+  junction: LaidJunction | null;
+  /** How far from this end the way's surface starts, cut back for the junction's plate or ring. */
+  trim: number;
+  /** How far from this end the way lies wholly on the junction's plane, and over how far beyond that it blends back. */
+  planar: number;
+  blend: number;
+  /** `MARKS` bits: what is painted, and whether raised strips drop to the road at this end. */
+  marks: number;
+}
+
+export interface LaidWay {
+  id: string;
+  curve: PlanCurve;
+  section: Section;
+  strips: LaidStrip[];
+  reference: number;
+  profile: Profile;
+  cant: (s: number) => number;
+  start: End;
+  end: End;
+  /** A roundabout's ring, drawn a little above the ways it meets. */
+  ring: boolean;
+}
+
+/** A way's end at a plate, as the plate draws its mouth: centre point, direction away, half widths to its right and left. */
+export interface PlateArm {
+  at: Point;
+  away: Point;
+  right: number;
+  left: number;
+}
+
+export interface LaidJunction {
+  id: string;
+  kind: NonNullable<Junction["kind"]>;
+  at: Point;
+  /** Height of a level plane; the terrain's plane without. */
+  y: number | undefined;
+  /** How far around its centre the terrain is sampled for its plane's slope. */
+  reach: number;
+  /** An intersection's arms around its plate, ordered by angle; empty for other kinds. */
+  plate: PlateArm[];
+  gore: Gore | null;
+  /** The widest way's width, which sizes it on screen. */
+  width: number;
+}
+
+export interface LaidNetwork {
+  ways: LaidWay[];
+  junctions: LaidJunction[];
+}
+
+/** Over how far a way blends from a junction's plane back to its own elevation. */
+export const BLEND = 30;
+
+/** A way's widest full width, every strip at its width. */
+export const widthOf = (way: LaidWay): number => way.strips.reduce((sum, strip) => sum + strip.width, 0);
+
+/** Half widths of `way` at station `s`, to the right and left of the direction away from the junction at its `side`. */
+export function halvesOf(way: LaidWay, side: Side, s: number): { right: number; left: number } {
+  const offsets = boundaries(way.strips, way.reference, s);
+  const right = Math.max(...offsets);
+  const left = -Math.min(...offsets);
+  return side === "start" ? { right, left } : { right: left, left: right };
+}
+
+export const endOf = (way: LaidWay, side: Side): End => (side === "start" ? way.start : way.end);
+
+export const wayOf = (ways: readonly LaidWay[], i: number): LaidWay => ways[i] ?? fail(`network: no way ${i}`);
+
+export function fail(message: string): never {
+  throw new Error(message);
+}

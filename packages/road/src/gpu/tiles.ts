@@ -4,7 +4,7 @@ import type { RoadRepeat } from "../repeats.js";
 import { MAX_TILES, type Buffers } from "./buffers.js";
 import type { Pool } from "./pool.js";
 import { WORK_KIND } from "./prepare.js";
-import { TILE_STRIDE } from "./spec.js";
+import { TILE_STRIDE } from "./records.js";
 
 // Tiles on the GPU: each holds a slot of the tile table and a range of every pool, copied from its file region by
 // region, and in a leaf a block of each repeat's instances. What arrives queues the work its passes do once.

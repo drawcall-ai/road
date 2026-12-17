@@ -4,7 +4,7 @@ import type { IndexFile } from "../bake/index.js";
 import { GORE, JUNCTION, MAX_ARMS, MAX_FACES, SEGMENT, SPAN, WAY } from "../layout.js";
 import type { Terrain } from "../terrain.js";
 import { Pool } from "./pool.js";
-import { TILE_STRIDE, type Reads } from "./spec.js";
+import { TILE_STRIDE, type Reads } from "./records.js";
 
 // Everything a Roads keeps on the GPU, allocated once at its creation and sized from its index for a mid-range phone:
 // pools that tiles take ranges of, the tile table, the shared tables, the lists the cull pass fills, the indirect

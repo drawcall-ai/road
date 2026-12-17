@@ -1,5 +1,4 @@
-import type { LaidNetwork, LaidWay } from "../junction/network.js";
-import { widthOf } from "../junction/network.js";
+import { widthOf, type LaidNetwork, type LaidWay } from "../junction/laid.js";
 import type { Detail } from "../alignment/segments.js";
 
 // The tile pyramid: a quadtree over the network's square, its root at level 0 and its leaves, LEAF metres across, at

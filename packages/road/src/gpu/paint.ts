@@ -1,7 +1,7 @@
 import { abs, clamp, float, fract, If, Loop, max, min, mix, select, smoothstep, step, uint, vec3 } from "three/tsl";
 import type { Node, StorageBufferNode } from "three/webgpu";
 import { STYLE } from "../layout.js";
-import { MARKS } from "../junction/network.js";
+import { MARKS } from "../junction/laid.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 
 // Painting in the fragment shader, from station and offset: markings as data-driven line styles, the markings at way

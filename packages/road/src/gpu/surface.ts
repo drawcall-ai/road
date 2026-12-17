@@ -5,7 +5,8 @@ import { FILLET, type Buffers } from "./buffers.js";
 import { MERGED, RIBBON_PIXELS } from "./cull.js";
 import { corner, entryNode, isDraw, quadsNode } from "./draws.js";
 import { goreCover, stripCover, SURFACE, surfaceOf, trackCover } from "./paint.js";
-import { drop, filletOf, frameAt, ground, junctionOf, lagrange, layout, planeHeight, planeNormal, raiseOf, segmentOf, surface, tileOf, wayOf } from "./spec.js";
+import { ground, junctionOf, segmentOf, tileOf, wayOf } from "./records.js";
+import { drop, filletOf, frameAt, lagrange, layout, planeHeight, planeNormal, raiseOf, surface } from "./spec.js";
 import { GORE } from "../layout.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 
@@ -59,7 +60,7 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
         // A ribbon at least RIBBON_PIXELS wide, so that a far road never breaks up.
         const height = mix(ground(reads, frame.point).add(CLEARANCE), lagrange(segment.height, u), lagrange(segment.weight, u));
         const distance = max(vec3(frame.point.x, height.sub(camera.y), frame.point.y).length(), 0.5);
-        const perMetre = select(ortho.greaterThan(0.5), pixels, pixels.div(distance));
+        const perMetre = select(ortho.equal(1), pixels, pixels.div(distance));
         const half = max(right.sub(left).mul(0.5), float(RIBBON_PIXELS).div(perMetre).mul(0.5));
         const middle = left.add(right).mul(0.5).toVar();
         left.assign(middle.sub(half));

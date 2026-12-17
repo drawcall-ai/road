@@ -3,7 +3,8 @@ import type { ComputeNode, Node } from "three/webgpu";
 import { JUNCTION, PLANE, SPAN, WAY } from "../layout.js";
 import type { RoadRepeat } from "../repeats.js";
 import type { Buffers } from "./buffers.js";
-import { drop, frameAt, junctionOf, kindAt, layout, linearColor, raiseOf, segmentOf, solvePlane, surface, tileOf, wayOf } from "./spec.js";
+import { junctionOf, segmentOf, tileOf, wayOf } from "./records.js";
+import { drop, frameAt, kindAt, layout, linearColor, raiseOf, solvePlane, surface } from "./spec.js";
 
 // What an arriving tile needs computed once, rather than every frame: the planes of its junctions, which need the
 // terrain, and the instances of its repeats, which the app draws from the GPU. Each frame's work items run in passes:
@@ -80,7 +81,7 @@ export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
           const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(drop(way, frame.s));
           const position = vec3(ground.at.x, ground.height.add(raise).sub(reads.camera.y), ground.at.y).add(shift);
           const tangent = vec3(frame.tangent.x, 0, frame.tangent.y);
-          const upright = look.y.greaterThan(0.5);
+          const upright = look.y.equal(1);
           const up = select(upright, vec3(0, 1, 0), ground.normal).toVar();
           const along = normalize(select(upright, tangent, tangent.add(vec3(0, ground.grade, 0)))).toVar();
           const back = normalize(along.sub(up.mul(along.dot(up))))

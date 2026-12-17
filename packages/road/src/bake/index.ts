@@ -1,5 +1,6 @@
 import type { RoadNetwork } from "../network/types.js";
-import { layNetwork, type LaidJunction, type LaidWay } from "../junction/network.js";
+import { layNetwork } from "../junction/network.js";
+import type { LaidJunction, LaidWay } from "../junction/laid.js";
 import { segmentsOf } from "../alignment/segments.js";
 import { crossings, detailOf, errorOf, gridOf, keeps, leafCrossings, tileSize, type Grid } from "./pyramid.js";
 import { TableBuilder, type Tables } from "./tables.js";

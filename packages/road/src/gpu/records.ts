@@ -1,0 +1,141 @@
+import { float, select, smoothstep, uint } from "three/tsl";
+import type { Node, StorageBufferNode, UniformNode } from "three/webgpu";
+import type { Terrain } from "../terrain.js";
+import { JUNCTION, SECTION, SEGMENT, WAY, sectionParts } from "../layout.js";
+
+// The records of layout.ts as the shaders read them from the pools: a segment, its tile, way and section, a junction.
+// Positions come out relative to the camera, through each tile's origin as the tile table holds it for this frame.
+
+type F = Node<"float">;
+type V2 = Node<"vec2">;
+type U = Node<"uint">;
+
+/** What every road shader reads. */
+export interface Reads {
+  segments: StorageBufferNode<"vec4">;
+  ways: StorageBufferNode<"vec4">;
+  sections: StorageBufferNode<"vec4">;
+  junctions: StorageBufferNode<"vec4">;
+  gores: StorageBufferNode<"vec4">;
+  /** Per tile slot: origin relative to the camera, drawn; then bases of segments, ways, sections and junctions. */
+  tiles: StorageBufferNode<"vec4">;
+  styles: StorageBufferNode<"vec4">;
+  outlines: StorageBufferNode<"vec4">;
+  /** The camera's position in the Roads' space. */
+  camera: UniformNode<"vec3">;
+  terrain: Terrain;
+}
+
+export const TILE_STRIDE = 2;
+
+/** Terrain height under `point`, a position relative to the camera. */
+export const ground = (reads: Reads, point: V2): F => reads.terrain.heightNode(reads.camera.x.add(point.x), reads.camera.z.add(point.y));
+
+/** A tile's origin relative to the camera, whether it draws, and its bases in the pools (records; sections in vec4s). */
+export function tileOf(reads: Reads, slot: U) {
+  const head = reads.tiles.element(slot.mul(TILE_STRIDE)).toVar();
+  const bases = reads.tiles.element(slot.mul(TILE_STRIDE).add(1)).toVar();
+  return { origin: head.xy, drawn: head.z, segments: uint(bases.x), ways: uint(bases.y), sections: uint(bases.z), junctions: uint(bases.w) };
+}
+
+export type Tile = ReturnType<typeof tileOf>;
+
+/** Segment `slot` of the segment pool, with its tile, and the way and section it belongs to. */
+export function segmentOf(reads: Reads, slot: U) {
+  const at = (k: number) => reads.segments.element(slot.mul(SEGMENT.size).add(k)).toVar();
+  const p01 = at(SEGMENT.p01);
+  const p23 = at(SEGMENT.p23);
+  const span = at(SEGMENT.span);
+  const height = at(SEGMENT.height);
+  const weight = at(SEGMENT.weight);
+  const cant = at(SEGMENT.cant);
+  const tileSlot = uint(weight.w).toVar();
+  const tile = tileOf(reads, tileSlot);
+  const o = tile.origin;
+  return {
+    tileSlot,
+    tile,
+    points: [p01.xy.add(o), p01.zw.add(o), p23.xy.add(o), p23.zw.add(o)] as const,
+    s0: span.x,
+    length: span.y,
+    way: tile.ways.add(uint(span.z)),
+    mask: uint(span.w),
+    height: height.xyz,
+    taper: height.w,
+    weight: weight.xyz,
+    cant: cant.xyz,
+  };
+}
+
+export type Segment = ReturnType<typeof segmentOf>;
+
+/** Way `index` of the way pool, its ends relative to the camera through its tile's origin. */
+export function wayOf(reads: Reads, index: U, tile: Tile) {
+  const at = (k: number) => reads.ways.element(index.mul(WAY.size).add(k)).toVar();
+  const head = at(WAY.head);
+  const drawn = at(WAY.drawn);
+  const end = (place: number, blend: number, plane: number) => {
+    const p = at(place);
+    const b = at(blend);
+    const solved = at(plane);
+    return { centre: p.xy.add(tile.origin), reach: p.z, mode: p.w, y: b.x, planar: b.y, blend: b.z, marks: uint(b.w), plane: solved.xyz };
+  };
+  return {
+    length: head.x,
+    section: tile.sections.add(uint(head.y)),
+    width: head.z,
+    minPixels: head.w,
+    drawStart: drawn.x,
+    drawEnd: drawn.y,
+    mergedKind: drawn.z,
+    ring: drawn.w,
+    start: end(WAY.start, WAY.startBlend, WAY.startPlane),
+    end: end(WAY.end, WAY.endBlend, WAY.endPlane),
+  };
+}
+
+export type Way = ReturnType<typeof wayOf>;
+
+/** Junction `index` of the junction pool, relative to the camera. */
+export function junctionOf(reads: Reads, index: U) {
+  const head = reads.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.head)).toVar();
+  const plane = reads.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.plane)).toVar();
+  const solved = reads.junctions.element(index.mul(JUNCTION.size).add(JUNCTION.solved)).toVar();
+  const tile = tileOf(reads, uint(head.w));
+  return {
+    tile,
+    centre: head.xy.add(tile.origin),
+    arms: uint(head.z),
+    reach: plane.x,
+    y: plane.y,
+    mode: plane.z,
+    width: plane.w,
+    plane: solved.xyz,
+    minPixels: solved.w,
+  };
+}
+
+export type Junction = ReturnType<typeof junctionOf>;
+
+/** Strip `i` of the section at `section`, at station `s`: its width there, kind and travel direction. */
+export function stripOf(reads: Reads, section: U, i: U, s: F) {
+  const a = reads.sections.element(section.add(1).add(i.mul(SECTION.strip))).toVar();
+  const b = reads.sections.element(section.add(2).add(i.mul(SECTION.strip))).toVar();
+  const width = a.x.mul(smoothstep(a.y, a.z, s)).mul(float(1).sub(smoothstep(a.w, b.x, s)));
+  return { width: width.toVar(), kind: b.y, direction: b.z };
+}
+
+/** The marking style of boundary `j` of a section of `strips` strips. */
+export function styleOf(reads: Reads, section: U, strips: U, j: U): U {
+  const four = reads.sections.element(section.add(sectionParts(0, 0).markings).add(strips.mul(SECTION.strip)).add(j.div(4))).toVar();
+  const k = j.mod(4);
+  return uint(select(k.equal(0), four.x, select(k.equal(1), four.y, select(k.equal(2), four.z, four.w))));
+}
+
+/** Extrusion `e` of a section of `strips` strips: where it sits, its outline, and its colour, roughness, metalness and size. */
+export function extrusionOf(reads: Reads, section: U, strips: U, e: U) {
+  const record = section.add(sectionParts(0, 0).markings).add(strips.mul(SECTION.strip)).add(strips.add(4).div(4)).add(e.mul(SECTION.extrusion)).toVar();
+  const place = reads.sections.element(record).toVar();
+  const look = reads.sections.element(record.add(1)).toVar();
+  return { at: place.x, offset: place.y, outline: uint(place.z), points: uint(place.w), color: look.x, roughness: look.y, metalness: look.z, size: look.w };
+}

@@ -8,7 +8,8 @@ import { Buffers, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { TileStore } from "../../src/gpu/tiles.js";
 import { planesPass } from "../../src/gpu/prepare.js";
-import { drop, frameAt, kindAt, raiseOf, segmentOf, surface, wayOf } from "../../src/gpu/spec.js";
+import { segmentOf, wayOf } from "../../src/gpu/records.js";
+import { drop, frameAt, kindAt, raiseOf, surface } from "../../src/gpu/spec.js";
 import { ground, town } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
 

@@ -1,8 +1,7 @@
 import { bezierPoint } from "../alignment/bezier.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
-import type { End, LaidJunction, LaidWay } from "../junction/network.js";
-import { widthOf } from "../junction/network.js";
+import { widthOf, type End, type LaidJunction, type LaidWay } from "../junction/laid.js";
 import { FORMAT, GORE, HEADER, headerSize, JUNCTION, MAGIC, MAX_ARMS, MAX_FACES, MAX_STRIPS, PLANE, sectionParts, SPAN } from "../layout.js";
 import { minPixels, pixelsFor } from "./pyramid.js";
 import type { TableBuilder } from "./tables.js";

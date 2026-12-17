@@ -2,7 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { bezierPoint, bezierTangent } from "./bezier.js";
 import { boundaries, RAISE, smoothstep, stripWidth } from "./section.js";
 import { drawnRange, lagrange, type Segment } from "./segments.js";
-import { MARKS, type End, type LaidJunction, type LaidWay } from "../junction/network.js";
+import { MARKS, type End, type LaidJunction, type LaidWay } from "../junction/laid.js";
 import { CLEARANCE, type Terrain } from "../terrain.js";
 
 // The CPU specification of a way's surface: where a station and an offset lie, from its segments as the GPU gets them.

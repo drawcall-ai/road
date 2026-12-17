@@ -2,7 +2,8 @@ import { DoubleSide, MeshStandardNodeMaterial } from "three/webgpu";
 import { abs, clamp, float, Fn, If, mix, normalize, select, transformNormalToView, uint, varyingProperty, vec3, vertexIndex } from "three/tsl";
 import { FILLET, type Buffers } from "./buffers.js";
 import { corner, entryNode, isDraw, quadsNode } from "./draws.js";
-import { drop, filletOf, frameAt, ground, junctionOf, layout, planeHeight, raiseOf, segmentOf, surface, wayOf } from "./spec.js";
+import { ground, junctionOf, segmentOf, wayOf } from "./records.js";
+import { drop, filletOf, frameAt, layout, planeHeight, raiseOf, surface } from "./spec.js";
 
 // What closes a way down to the ground at its outer edges: an embankment where it lies above the terrain, a cutting
 // where it lies below, the edge and underside of a deck where it lies high above; and the skirt under a plate's rim.

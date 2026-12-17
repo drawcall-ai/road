@@ -1,5 +1,5 @@
 import type { Point } from "../network/types.js";
-import type { LaidWay } from "./network.js";
+import type { LaidWay } from "./laid.js";
 import { boundaries } from "../alignment/section.js";
 import { intoWay, rightOf, type Side } from "./arms.js";
 import { GORE } from "../layout.js";

@@ -1,3 +1,4 @@
 dist/
 public/_cache/
 shots/
+public/_cache/*

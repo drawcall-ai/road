@@ -1,6 +1,6 @@
 import { fitBezier, fitError, type Bezier } from "./bezier.js";
 import { abruptStations, presence, type LaidStrip } from "./section.js";
-import type { LaidWay } from "../junction/network.js";
+import type { LaidWay } from "../junction/laid.js";
 
 // A way cut into segments: the units the GPU culls, tessellates and draws. Each holds a Bézier of its stretch of the
 // plan curve and three samples (start, middle, end) of its elevation profile, blend weight and cant, which the GPU
