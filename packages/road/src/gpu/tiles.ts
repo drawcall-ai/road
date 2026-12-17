@@ -1,4 +1,5 @@
 import { FORMAT, GORE, HEADER, headerSize, JUNCTION, MAGIC, NO_TILE, SEGMENT, SPAN } from "../layout.js";
+import { Vector3, type Box3 } from "three/webgpu";
 import type { RoadRepeat } from "../repeats.js";
 import { MAX_TILES, type Buffers } from "./buffers.js";
 import type { Pool } from "./pool.js";
@@ -21,6 +22,8 @@ export interface Resident {
   blocks: (number | null)[];
   /** Instances per repeat, by repeat. */
   instances: number[];
+  /** Its bounds in the Roads' space, which bound its repeats' clusters. */
+  box: Box3;
 }
 
 /** Work items one pass runs, as uvec4s. */
@@ -33,6 +36,9 @@ export class TileStore {
   private readonly quarantined: number[][];
   private readonly planes: Items[] = [];
   private readonly placements: Items[][] = [];
+  private readonly placing = new Set<Resident>();
+  /** Where the repeats' instances are placed from: near the camera, so that f32 matrices stay precise. */
+  readonly origin = new Vector3();
 
   constructor(
     private readonly buffers: Buffers,
@@ -44,7 +50,7 @@ export class TileStore {
   }
 
   /** Copy `bytes`, a tile file, into the pools; null when the table or a pool lacks room, which leaves nothing taken. */
-  add(file: Uint8Array, origin: readonly [number, number]): Resident | null {
+  add(file: Uint8Array, origin: readonly [number, number], box: Box3): Resident | null {
     // Regions are read as f32 in place, which needs 4-byte alignment.
     const bytes = file.byteOffset % 4 === 0 ? file : file.slice();
     const words = new Uint32Array(bytes.buffer, bytes.byteOffset, HEADER.words);
@@ -89,7 +95,7 @@ export class TileStore {
       if (block === undefined) return undo();
       blocks.push(block);
     }
-    const resident: Resident = { slot, origin, ranges: ranges as Record<Kind, readonly [number, number]>, blocks, instances: totals };
+    const resident: Resident = { slot, origin, ranges: ranges as Record<Kind, readonly [number, number]>, blocks, instances: totals, box };
     let offset = bytes.byteOffset + headerSize(repeats) * 16;
     for (const kind of KINDS) {
       const [start, records] = resident.ranges[kind];
@@ -112,8 +118,15 @@ export class TileStore {
     return resident;
   }
 
-  /** Queue placing `resident`'s repeat instances, relative to the repeats' current origin. */
-  place(resident: Resident): void {
+  /** Move the repeats' origin to `origin`, placing every instance again from it. */
+  rebase(origin: Vector3): void {
+    this.origin.copy(origin);
+    for (const repeat of this.repeats) repeat.position.copy(origin);
+    for (const resident of this.placing) this.place(resident);
+  }
+
+  /** Queue placing `resident`'s repeat instances relative to the repeats' origin, and bound their clusters. */
+  private place(resident: Resident): void {
     const work = this.repeats.map((): Items => []);
     const [spans, spanCount] = resident.ranges.spans;
     const records = this.buffers.spans.attribute.array;
@@ -140,7 +153,10 @@ export class TileStore {
       if (block === null || !repeat) return;
       work[r]?.push(WORK_KIND.live, block, 0, 0, WORK_KIND.clear, block * repeat.blockSize, repeat.blockSize, 0);
       this.quarantined[r]?.push(block);
+      repeat.clusters[block]?.boundingBox.makeEmpty();
+      repeat.dispatchEvent({ type: "clusterschange" });
     });
+    this.placing.delete(resident);
     this.placements.push(work);
   }
 

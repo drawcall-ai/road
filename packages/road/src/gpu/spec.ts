@@ -120,6 +120,42 @@ export function junctionOf(reads: Reads, index: U) {
   };
 }
 
+/**
+ * The rim of a junction's plate past arm `arm`: from its right corner round to the next arm's left corner, on a
+ * quadratic through where their edges meet, and the arm's left corner, which closes its mouth.
+ */
+export function filletOf(reads: Reads, junction: ReturnType<typeof junctionOf>, index: U, arm: U) {
+  const armOf = (i: U) => {
+    const base = index.mul(JUNCTION.size).add(JUNCTION.arms).add(i.mul(2));
+    const p = reads.junctions.element(base).toVar();
+    const q = reads.junctions.element(base.add(1)).toVar();
+    return { at: p.xy.add(junction.tile.origin), away: p.zw, right: q.x, left: q.y };
+  };
+  const here = armOf(arm);
+  const next = armOf(arm.add(1).mod(junction.arms));
+  const start = here.at.add(rightOf(here.away).mul(here.right)).toVar();
+  const mouth = here.at.sub(rightOf(here.away).mul(here.left)).toVar();
+  const end = next.at.sub(rightOf(next.away).mul(next.left)).toVar();
+  const cross2 = (p: V2, q: V2) => p.x.mul(q.y).sub(p.y.mul(q.x));
+  const turn = cross2(here.away, next.away);
+  const gap = end.sub(start);
+  const reachHere = cross2(gap, next.away).div(turn);
+  const reachNext = cross2(gap, here.away).div(turn);
+  const meets = turn.abs().greaterThan(0.15).and(reachHere.lessThanEqual(0)).and(reachNext.lessThanEqual(0));
+  const control = select(meets, start.add(here.away.mul(reachHere)), start.add(end).mul(0.5)).toVar();
+  return {
+    start,
+    mouth,
+    at: (f: F): V2 => {
+      const g = float(1).sub(f);
+      return start
+        .mul(g.mul(g))
+        .add(control.mul(f.mul(g).mul(2)))
+        .add(end.mul(f.mul(f)));
+    },
+  };
+}
+
 /** The plane through the terrain around `centre`, or level at `y` (mode PLANE.level), as `planeOf` makes it. */
 export function solvePlane(reads: Reads, centre: V2, reach: F, mode: F, y: F): V3 {
   const at = (dx: F | number, dz: F | number) => ground(reads, centre.add(vec2(dx, dz)));

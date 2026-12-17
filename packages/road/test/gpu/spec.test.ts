@@ -2,7 +2,8 @@ import { afterAll, expect, it } from "vitest";
 import { cos, float, Fn, If, instanceIndex, sin, storage, uint, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type Node } from "three/webgpu";
 import { align, type Terrain } from "../../src/index.js";
-import { bake, tileName, type IndexFile } from "../../src/bake/index.js";
+import { bake, type IndexFile } from "../../src/bake/index.js";
+import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import { Buffers, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { TileStore } from "../../src/gpu/tiles.js";
@@ -39,19 +40,21 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
     index.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), REPEAT_BLOCKS, extent)),
   );
   const { grid } = index;
-  const size = grid.size / 2 ** grid.leaves;
   const camera = [grid.x + grid.size / 2 + 31.5, 4, grid.z + grid.size / 2 - 17.25] as const;
   buffers.uniforms.camera.value.set(...camera);
   // Every leaf, so that ways meet every kind of junction.
-  const residents = index.tiles
-    .filter(([level, , , , , , , , , , , bytes]) => level === grid.leaves && bytes > 0)
-    .map(([, x, z]) => {
-      const origin = [grid.x + (x + 0.5) * size, grid.z + (z + 0.5) * size] as const;
-      const resident = tiles.add(outputs[tileName(grid.leaves, x, z)] ?? new Uint8Array(), origin);
-      if (!resident) throw new Error("a tile did not fit");
-      tiles.draw(resident, true, [camera[0], camera[2]]);
-      return { resident, origin };
-    });
+  const leaves: TileNode[] = [];
+  const gather = (node: TileNode): void => {
+    if (node.level === grid.leaves && node.bytes > 0) leaves.push(node);
+    node.children.forEach(gather);
+  };
+  gather(tileTree(index));
+  const residents = leaves.map(({ name, origin, box }) => {
+    const resident = tiles.add(outputs[name] ?? new Uint8Array(), origin, box);
+    if (!resident) throw new Error("a tile did not fit");
+    tiles.draw(resident, true, [camera[0], camera[2]]);
+    return { resident, origin };
+  });
   tiles.commit();
   const work = tiles.takeWork();
   buffers.uniforms.work.value.set(work.planes[0], work.planes[1], 0, 0);

@@ -109,11 +109,12 @@ export interface RampOptions {
 
 /**
  * A one-lane motorway ramp for a `ramp` junction: its curve runs along the lane's edge facing the through way, so that
- * the junction can lay it beside the lane it continues.
+ * the junction can lay it beside the lane it continues. Its shoulder widens over its first 60 m and narrows over its
+ * last, where it meets lanes without one.
  */
 export function ramp({ side = "right" }: RampOptions = {}): Section {
   const lane: Strip = { kind: "lane", width: 3.75, direction: 1 };
-  const shoulder: Strip = { kind: "shoulder", width: 1.5 };
+  const shoulder: Strip = { kind: "shoulder", width: 1.5, from: [0, 60], to: [-61, -1] };
   const strips = side === "right" ? [lane, shoulder] : [shoulder, lane];
   const marks = side === "right" ? [markings.motorwayEdge, markings.motorwayEdge, null] : [null, markings.motorwayEdge, markings.motorwayEdge];
   return { strips, markings: marks, reference: side === "right" ? 0 : 2, speed: 60, maxCant: 0.06 };

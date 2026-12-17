@@ -1,0 +1,235 @@
+import {
+  Frustum,
+  Group,
+  Matrix4,
+  Object3D,
+  Renderer,
+  Vector2,
+  Vector3,
+  type Camera,
+  type ComputeNode,
+  type LoadingManager,
+  type Mesh,
+  type MeshStandardNodeMaterial,
+} from "three/webgpu";
+import type { RoadIndex } from "./loader/road-index.js";
+import { flatTerrain, type Terrain } from "./terrain.js";
+import { RoadRepeat } from "./repeats.js";
+import { Buffers, REPEAT_BLOCKS } from "./gpu/buffers.js";
+import { TileStore } from "./gpu/tiles.js";
+import { livePass, placePass, planesPass } from "./gpu/prepare.js";
+import { cullPass, drawsPass } from "./gpu/cull.js";
+import { drawMeshes } from "./gpu/draws.js";
+import { surfaceMaterial, type SurfaceNodes } from "./gpu/surface.js";
+import { flankMaterial } from "./gpu/flank.js";
+import { extrusionMaterial } from "./gpu/extrusion.js";
+import { tileTree, type TileNode } from "./stream/tree.js";
+import { select } from "./stream/select.js";
+import { Loads } from "./stream/loads.js";
+import { LoadingItem } from "./stream/item.js";
+
+export interface RoadsOptions {
+  /** The ground the ways follow and their flanks reach down to; level at 0 by default. */
+  terrain?: Terrain;
+  /**
+   * Gets an item while a camera's view lacks tiles it needs, ended once they draw; three's DefaultLoadingManager
+   * without one. Render the scene a frame apart until it is quiet to capture a complete frame.
+   */
+  manager?: LoadingManager;
+}
+
+/** How far ahead, in seconds of the camera's motion, tiles are wanted. */
+const LOOKAHEAD = 0.8;
+/** How far the camera may move from the repeats' origin before it moves along. */
+const REBASE = 1000;
+
+/**
+ * A baked road and rail network, streamed and drawn by the GPU: like three's LOD, the renderer updates it with each
+ * camera that draws it, and it loads the tiles the camera needs, finer where their geometric error would show, while
+ * coarser ones draw. Every way, junction, flank and extrusion draws from the tiles' records with indirect draws; their
+ * materials are compiled once and never change as tiles stream.
+ *
+ * It draws with WebGPU only, on a device with full WebGPU rather than its compatibility mode, with the first renderer
+ * that renders it; it learns of that renderer in its first frame, which draws nothing of it. Shadow maps draw what the
+ * camera's view drew: surfaces receive shadows, extrusions cast them. It is drawn relative to the camera, so its
+ * positions stay precise far from the origin.
+ */
+export class Roads extends Object3D {
+  /** Multiplies every on-screen size it measures: below 1, coarser tiles and fewer details draw. Lower it as frame times grow. */
+  static quality = 1;
+
+  readonly isLOD = true;
+  /** Let the renderer call `update` with its camera every frame. */
+  autoUpdate = true;
+  /** The materials of the surfaces, flanks and extrusions: add to their nodes before the first render. */
+  readonly materials: { surface: MeshStandardNodeMaterial; flank: MeshStandardNodeMaterial; extrusion: MeshStandardNodeMaterial };
+  /** The surface's nodes, for the app's own additions to `materials.surface`, such as wear or wetness. */
+  readonly nodes: SurfaceNodes;
+  /** The instances of each repeat name: add what draws them, an InstancedMesh or @drawcall/lod's Lod, as their child. */
+  readonly repeats: ReadonlyMap<string, RoadRepeat>;
+
+  private readonly terrain: Terrain;
+  private readonly buffers: Buffers;
+  private readonly store: TileStore;
+  private readonly loads: Loads;
+  private readonly item: LoadingItem;
+  private readonly root: TileNode;
+  private readonly passes;
+  /** Holds the meshes at the camera's position, which they draw relative to. */
+  private readonly anchor = new Group();
+  private readonly meshes: Mesh[];
+  private renderer: Renderer | null = null;
+  private frame = 0;
+  private disposed = false;
+  private readonly eye = new Vector3();
+  private readonly last = new Vector3();
+  private lastTime = -1;
+  private readonly velocity = new Vector3();
+
+  constructor(index: RoadIndex, options: RoadsOptions = {}) {
+    super();
+    this.terrain = options.terrain ?? flatTerrain;
+    this.item = new LoadingItem(`Roads ${this.uuid}`, options.manager);
+    this.buffers = new Buffers(index.file, this.terrain);
+    const repeats = index.file.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), REPEAT_BLOCKS, extent));
+    this.repeats = new Map(repeats.map((repeat) => [repeat.name, repeat]));
+    this.store = new TileStore(this.buffers, repeats);
+    this.root = tileTree(index.file);
+    this.loads = new Loads(index, this.store, () => this.item.fail());
+    this.passes = {
+      planes: planesPass(this.buffers),
+      place: repeats.map((repeat) => placePass(this.buffers, repeat)),
+      live: repeats.map((repeat) => livePass(this.buffers, repeat)),
+      cull: cullPass(this.buffers),
+      draws: drawsPass(this.buffers),
+    };
+    const surface = surfaceMaterial(this.buffers);
+    this.nodes = surface.nodes;
+    this.materials = { surface: surface.material, flank: flankMaterial(this.buffers), extrusion: extrusionMaterial(this.buffers) };
+    const surfaces = drawMeshes(this.buffers, ["strips0", "strips1", "strips2", "plates", "gores"], this.materials.surface);
+    const flanks = drawMeshes(this.buffers, ["flanks0", "flanks1", "flanks2", "skirts"], this.materials.flank);
+    const extrusions = drawMeshes(this.buffers, ["extrusions0", "extrusions1", "extrusions2"], this.materials.extrusion);
+    for (const mesh of [...surfaces, ...flanks]) mesh.receiveShadow = true;
+    for (const mesh of extrusions) mesh.castShadow = mesh.receiveShadow = true;
+    this.meshes = [...surfaces, ...flanks, ...extrusions];
+    for (const mesh of this.meshes) mesh.onBeforeRender = (renderer) => this.see(renderer);
+    this.anchor.add(...this.meshes);
+    this.add(this.anchor, ...repeats);
+  }
+
+  /** The first failure to load a tile; the tiles above it draw in its place. */
+  get error(): Error | undefined {
+    return this.loads.error;
+  }
+
+  /** Stream and cull for `camera`, as the renderer does before drawing with it; shadow maps draw what the camera's view drew. */
+  update(camera: Camera): void {
+    const { renderer } = this;
+    if (this.disposed || !renderer || inShadowMap(this)) return;
+    this.frame++;
+    this.updateWorldMatrix(true, false);
+    const toLocal = matrix.copy(this.matrixWorld).invert();
+    const eye = this.eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toLocal);
+    const now = performance.now();
+    if (this.lastTime >= 0) {
+      const dt = Math.max((now - this.lastTime) / 1000, 1e-3);
+      this.velocity.lerp(step.subVectors(eye, this.last).divideScalar(dt), 0.2);
+    }
+    this.last.copy(eye);
+    this.lastTime = now;
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.matrixWorld),
+      camera.coordinateSystem,
+      camera.reversedDepth,
+    );
+    const target = renderer.getRenderTarget();
+    const height = target ? target.height : renderer.getSize(size).y;
+    const pixels = ((camera.projectionMatrix.elements[5] ?? 1) * height * Roads.quality) / 2;
+    const ortho = "isOrthographicCamera" in camera && camera.isOrthographicCamera === true;
+    const view = { eye, ahead: ahead.copy(eye).addScaledVector(this.velocity, LOOKAHEAD), frustum, pixels, ortho };
+    const selection = select(this.root, view, this.terrain, this.frame);
+    this.loads.upload(selection.want, this.frame);
+    this.loads.fetch(selection.want);
+    if (this.store.origin.distanceTo(flat.set(eye.x, 0, eye.z)) > REBASE)
+      this.store.rebase(flat.set(Math.round(eye.x / 100) * 100, 0, Math.round(eye.z / 100) * 100));
+
+    const drawn = new Set(selection.draw);
+    for (const node of this.loads.residents) if (node.resident) this.store.draw(node.resident, drawn.has(node), [eye.x, eye.z]);
+    this.store.commit();
+    const { uniforms } = this.buffers;
+    uniforms.camera.value.copy(eye);
+    uniforms.pixels.value = pixels;
+    uniforms.ortho.value = ortho ? 1 : 0;
+    uniforms.shift.value.subVectors(eye, this.store.origin);
+    frustum.planes.forEach((plane, i) => uniforms.planes[i]?.value.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant + plane.normal.dot(eye)));
+
+    const work = this.store.takeWork();
+    this.run(this.passes.planes, work.planes);
+    work.repeats.forEach((range, r) => {
+      const place = this.passes.place[r];
+      const live = this.passes.live[r];
+      if (place) this.run(place, range);
+      if (live) this.run(live, range);
+    });
+    const { segments, junctions, gores } = this.buffers;
+    renderer.compute(this.passes.cull, segments.capacity + junctions.capacity + gores.capacity);
+    renderer.compute(this.passes.draws, 1);
+
+    this.anchor.position.copy(eye);
+    this.anchor.updateMatrixWorld();
+    this.item.hold(!selection.complete || this.loads.busy);
+  }
+
+  /** Free its GPU buffers, materials and meshes, its repeats' instances among them. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.item.hold(false);
+    this.loads.dispose();
+    this.buffers.dispose();
+    for (const mesh of this.meshes) mesh.geometry.dispose();
+    for (const material of Object.values(this.materials)) material.dispose();
+    for (const repeat of this.repeats.values()) repeat.dispose();
+    this.passes.planes.dispose();
+    this.passes.cull.dispose();
+    this.passes.draws.dispose();
+    for (const pass of [...this.passes.place, ...this.passes.live]) pass.dispose();
+  }
+
+  private run(pass: ComputeNode, [first, count]: readonly [number, number]): void {
+    if (count === 0 || !this.renderer) return;
+    this.buffers.uniforms.work.value.set(first, count, 0, 0);
+    this.renderer.compute(pass, count);
+  }
+
+  /** `renderer`, which three hands a mesh's draw, draws the Roads: checked, the first time. */
+  private see(renderer: unknown): void {
+    if (this.renderer === renderer) return;
+    if (!(renderer instanceof Renderer)) throw new Error("Roads: three drew a mesh of it without a renderer of three/webgpu");
+    if (this.renderer) throw new Error("Roads: draws with the first renderer that renders it, and another renders it now");
+    if (Reflect.get(renderer.backend, "isWebGPUBackend") !== true)
+      throw new Error("Roads: draws with WebGPU only, but its renderer runs another backend (WebGPURenderer falls back to WebGL2 where WebGPU is missing)");
+    if (Reflect.get(renderer.backend, "compatibilityMode") === true)
+      throw new Error(
+        "Roads: needs full WebGPU, as its shaders read storage buffers while placing vertices, and this device offers only WebGPU's compatibility mode",
+      );
+    this.renderer = renderer;
+  }
+}
+
+/** Whether the scene `node` is in is being drawn into a shadow map, whose camera must not cull for the view. */
+function inShadowMap(node: Object3D): boolean {
+  for (let at: Object3D | null = node; at; at = at.parent) {
+    const override: unknown = "isScene" in at ? Reflect.get(at, "overrideMaterial") : null;
+    if (typeof override === "object" && override !== null && Reflect.get(override, "isShadowPassMaterial") === true) return true;
+  }
+  return false;
+}
+
+const matrix = new Matrix4();
+const projection = new Matrix4();
+const frustum = new Frustum();
+const size = new Vector2();
+const step = new Vector3();
+const ahead = new Vector3();
+const flat = new Vector3();

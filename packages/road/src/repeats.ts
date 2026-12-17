@@ -31,6 +31,8 @@ export class RoadRepeat extends Group<RoadRepeatEventMap> {
   /** How many instances it holds at most: a block for each leaf tile placing them. */
   readonly count: number;
   readonly clusters: RepeatCluster[];
+  /** One u32 per cluster: how many of its instances are live. */
+  readonly liveCounts: StorageBufferAttribute;
 
   constructor(
     name: string,
@@ -46,6 +48,7 @@ export class RoadRepeat extends Group<RoadRepeatEventMap> {
     this.instanceMatrix = new StorageInstancedBufferAttribute(new Float32Array(Math.max(this.count, 1) * 16), 16);
     this.instanceColor = new StorageInstancedBufferAttribute(new Float32Array(Math.max(this.count, 1) * 4), 4);
     const attribute = new StorageBufferAttribute(new Uint32Array(Math.max(blocks, 1)), 1);
+    this.liveCounts = attribute;
     this.clusters = Array.from({ length: blocks }, (_, index) => ({
       start: index * blockSize,
       count: blockSize,
@@ -60,6 +63,6 @@ export class RoadRepeat extends Group<RoadRepeatEventMap> {
   dispose(): void {
     this.instanceMatrix.dispose();
     this.instanceColor.dispose();
-    this.clusters[0]?.liveCount.attribute.dispose();
+    this.liveCounts.dispose();
   }
 }
