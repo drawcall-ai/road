@@ -2,7 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { bezierPoint, bezierTangent } from "./bezier.js";
 import { boundaries, RAISE, RING_LIFT, smoothstep, stripWidth, UNDER, type LaidStrip } from "./section.js";
 import { drawnRange, lagrange, type Segment } from "./segments.js";
-import { END_FLAGS, bedOf, leftOf, liftOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { END_FLAGS, bedOf, leftOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import type { StripKind } from "../network/types.js";
 import { CLEARANCE, flatTerrain, type Terrain } from "../terrain.js";
 
@@ -95,10 +95,14 @@ export class Alignment {
     const segment = this.segmentAt(s);
     const { bezier, s0, length } = segment;
     const u = Math.min(Math.max((s - s0) / length, 0), 1);
-    const [left, width] = [leftOf(way), widthOf(way)];
+    const [left, across] = [leftOf(way), widthOf(way) - leftOf(way)];
     const reference = (v: number) => {
       const [x, z] = bezierPoint(bezier, v);
-      const ground = terrain.height(x, z) + CLEARANCE + liftOf(lagrange(segment.cant, v), left, width);
+      const [dx, dz] = bezierTangent(bezier, v);
+      const cant = lagrange(segment.cant, v);
+      // Where it follows the ground, it keeps clear of it at its curve and at both edges, as the cant turns them.
+      const edges = Math.max(terrain.height(x + dz * left, z - dx * left) + cant * left, terrain.height(x - dz * across, z + dx * across) - cant * across);
+      const ground = Math.max(terrain.height(x, z), edges) + CLEARANCE;
       return ground + (lagrange(segment.height, v) - ground) * lagrange(segment.weight, v);
     };
     const [px, pz] = bezierPoint(bezier, u);

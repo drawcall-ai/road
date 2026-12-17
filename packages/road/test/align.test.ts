@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { align, motorway, ramp, street, type RoadNetwork } from "../src/index.js";
+import { align, motorway, ramp, street, type Alignment, type RoadNetwork } from "../src/index.js";
 import { layNetwork } from "../src/layout/network.js";
 import { ground, terrain, town } from "./fixtures/town.js";
 
@@ -117,8 +117,7 @@ it("lays a turnout's branch just under the track it shares at first, and level w
   const through = onward.sample(0, centre, terrain).position;
   expect(Math.hypot(through.x - shared.x, through.z - shared.z)).toBeLessThan(0.05);
   expect(through.y - shared.y).toBeCloseTo(0.02, 3);
-  const away = branch.sample(150, 0, terrain).position;
-  expect(away.y).toBeCloseTo(ground(away.x, away.z) + 0.15, 3);
+  expect(clearance(branch, 150)).toBeCloseTo(0.15, 3);
 });
 
 it("joins an entry ramp and a left exit to the lane edge they continue, with a gore opening behind them", () => {
@@ -307,7 +306,7 @@ it("throws for a control on a junction other than an intersection", () => {
   expect(() => align(turnout)).toThrow(/switch: only an intersection or roundabout takes crossings/);
 });
 
-it("lifts a canted way that follows the ground, so that its low edge keeps its clearance above the ground at its curve", () => {
+it("keeps a way that follows the ground clear of it at its curve and both edges, canted or across a slope", () => {
   const ways = align(town());
   let canted = 0;
   for (const id of ["ramp", "in", "out"]) {
@@ -316,12 +315,21 @@ it("lifts a canted way that follows the ground, so that its low edge keeps its c
     const [first, last] = way.drawn;
     // Away from the junctions, whose planes the ends blend to.
     for (let s = first + 150; s < last - 150; s += 5) {
+      expect(clearance(way, s)).toBeGreaterThan(0.15 - 1e-3);
       const edges = way.boundaries(s);
-      const [left, right] = [way.sample(s, Math.min(...edges), terrain), way.sample(s, Math.max(...edges), terrain)];
-      const { x, z } = way.sample(s, 0, terrain).position;
-      for (const { position } of [left, right]) expect(position.y).toBeGreaterThan(ground(x, z) + 0.15 - 1e-3);
-      canted += Number(Math.abs(left.position.y - right.position.y) > 0.1);
+      canted += Number(Math.abs(way.sample(s, Math.min(...edges), terrain).position.y - way.sample(s, Math.max(...edges), terrain).position.y) > 0.1);
     }
   }
   expect(canted).toBeGreaterThan(10);
 });
+
+/** How far `way` lies above the ground at station `s` where it lies closest to it: at its curve or one of its edges. */
+function clearance(way: Alignment, s: number): number {
+  const edges = way.boundaries(s);
+  return Math.min(
+    ...[Math.min(...edges), 0, Math.max(...edges)].map((offset) => {
+      const { position } = way.sample(s, offset, terrain);
+      return position.y - ground(position.x, position.z);
+    }),
+  );
+}

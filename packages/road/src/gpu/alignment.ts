@@ -57,13 +57,15 @@ type Frame = ReturnType<typeof frameAt>;
 
 /** The height of the way's own profile at the curve, at `u`: the terrain, the absolute profile, or a blend. */
 function reference(bindings: Bindings, segment: SegmentRecord, way: WayRecord, u: F): F {
-  const { point } = bezier(segment.points, u);
-  const terrain = ground(bindings, point).add(CLEARANCE).add(liftNode(lagrange(segment.cant, u), segment.left, way.width));
+  const { point, tangent } = bezier(segment.points, u);
+  const right = rightOf(tangent);
+  const cant = lagrange(segment.cant, u);
+  const [left, across] = [segment.left, way.width.sub(segment.left)];
+  // Where it follows the ground, it keeps clear of it at its curve and at both edges, as the cant turns them.
+  const edges = max(ground(bindings, point.sub(right.mul(left))).add(cant.mul(left)), ground(bindings, point.add(right.mul(across))).sub(cant.mul(across)));
+  const terrain = max(ground(bindings, point), edges).add(CLEARANCE);
   return mix(terrain, lagrange(segment.height, u), lagrange(segment.weight, u));
 }
-
-/** How far a way that follows the terrain rises where it is canted, as `liftOf`. */
-const liftNode = (cant: F, left: F, width: F): F => max(cant.mul(left), cant.negate().mul(width.sub(left))).max(0);
 
 /** How much the junction at `end` counts at `distance` from that end, as `endWeight`. */
 const endWeight = (end: End, distance: F): F =>

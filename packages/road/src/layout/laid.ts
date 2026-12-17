@@ -90,12 +90,6 @@ export function leftOf({ strips, reference }: LaidWay): number {
   return strips.slice(0, i).reduce((sum, strip) => sum + strip.width, 0) + (strips[i]?.width ?? 0) * (reference - i);
 }
 
-/**
- * How far a way that follows the terrain rises where it is canted, so that its low edge, `left` metres left of its
- * curve or `width - left` right of it, keeps its clearance above the ground: as `liftNode` on the GPU.
- */
-export const liftOf = (cant: number, left: number, width: number): number => Math.max(0, cant * left, -cant * (width - left));
-
 /** Half widths of `way` at station `s`, to the right and left of the direction away from the junction at its `side`. */
 export function halvesOf(way: LaidWay, side: Side, s: number): { right: number; left: number } {
   const offsets = boundaries(way.strips, way.reference, s);
