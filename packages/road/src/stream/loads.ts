@@ -30,7 +30,7 @@ export class Loads {
     private readonly onFail: (error: Error) => void,
   ) {}
 
-  /** The error of the first tile still failing to load, which `Roads.error` reports. */
+  /** The error of the first tile still failing to load that a view used since, which `Roads.error` reports. */
   get error(): Error | undefined {
     return this.retries.values().next().value?.error;
   }
@@ -43,7 +43,12 @@ export class Loads {
   /** Start fetching the most wanted of `want` that are not yet on their way, within the budget, in `round`. */
   fetch(want: readonly TileNode[], round: number): void {
     this.round = round;
-    for (const [node, { from }] of this.retries) if (node.state === "failed" && round >= from) node.state = "absent";
+    // A failed tile is fetched again once its wait is over; one no view uses any more is forgotten, to fail anew.
+    for (const [node, { from }] of this.retries)
+      if (node.state === "failed" && round >= from) {
+        node.state = "absent";
+        if (!inUse(node, round)) this.retries.delete(node);
+      }
     for (const node of want) {
       if (this.fetching >= FETCHES) return;
       if (node.state !== "absent") continue;

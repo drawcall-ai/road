@@ -94,6 +94,24 @@ it("fetches a failed tile again after a while, and draws it once it arrives", as
   expect(loads.error).toBeUndefined();
 });
 
+it("forgets the failure of a tile no view needs any more once its wait is over", async () => {
+  const root = tileTree(file);
+  const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
+  if (!leaf) throw new Error("no leaf");
+  const failing = tileName(leaf[0], leaf[1], leaf[2]);
+  const index = new RoadIndex(file, async (name) => {
+    if (name === failing) throw new Error("offline");
+    return outputs[name] ?? new Uint8Array();
+  });
+  const loads = new Loads(index, store(Infinity), () => undefined);
+  const size = file.grid.size;
+  await settle(root, loads, view([file.grid.x + size / 2, file.grid.z + size / 2], size), 0);
+  expect(loads.error?.message).toBe("offline");
+  // Rounds later, with no view wanting it, its failure is forgotten.
+  loads.fetch([], 10000);
+  expect(loads.error).toBeUndefined();
+});
+
 it("makes room from the tiles used longest ago, never from those the view wants", async () => {
   const root = tileTree(file);
   const fetched = new Map<string, number>();

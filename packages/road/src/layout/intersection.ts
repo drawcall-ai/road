@@ -5,6 +5,9 @@ import { BLEND, endOf, halvesOf, MARKS, wayAt, widthOf, type LaidJunction, type 
 // An intersection: the ways cut back until their edges clear each other's, around a plate whose rim rounds each corner
 // between neighbouring ways. Two ways meeting head on just continue into each other.
 
+/** The cosine below which two arms count as head on: within about 11° of a straight line. */
+const HEAD_ON = -0.98;
+
 /** Cut `arms` back around `junction`'s plate and give them their end markings. */
 export function meetIntersection(junction: LaidJunction, authored: Junction, arms: readonly Arm[], ways: readonly LaidWay[]): void {
   const legs = arms
@@ -15,18 +18,19 @@ export function meetIntersection(junction: LaidJunction, authored: Junction, arm
     })
     .sort((a, b) => a.angle - b.angle);
   const [first, second] = legs;
-  if (legs.length === 2 && first && second && dot(first.arm.away, second.arm.away) < -0.98) {
+  if (legs.length === 2 && first && second && dot(first.arm.away, second.arm.away) < HEAD_ON) {
     for (const { arm, way } of legs) Object.assign(endOf(way, arm.side), { junction, trim: 0, planar: 0, blend: BLEND, marks: 0 });
     return;
   }
-  // Each way's right edge meets the next way's left edge, turning right around the junction, unless they part by more
-  // than a half turn: cut both back to where they meet, plus a corner growing with their widths.
+  // Each way's right edge meets the next way's left edge, turning right around the junction, unless they part by a
+  // half turn or more, or nearly, where their edges meet far away or never: cut both back to where they meet, plus a
+  // corner growing with their widths.
   legs.forEach((leg, i) => {
     const next = legs[(i + 1) % legs.length];
     if (!next || next === leg) return;
     let angle = next.angle - leg.angle;
     if (angle <= 0) angle += 2 * Math.PI;
-    if (angle >= Math.PI) return;
+    if (angle >= Math.PI || Math.cos(angle) < HEAD_ON) return;
     const [right, left] = [leg.half.right, next.half.left];
     const corner = 3 + 0.1 * Math.max(leg.width, next.width);
     leg.trim = Math.max(leg.trim, (left + right * Math.cos(angle)) / Math.sin(angle) + corner);

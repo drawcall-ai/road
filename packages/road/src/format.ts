@@ -78,7 +78,7 @@ export type TileEntry = [
 ];
 
 /** Where each field of a `TileEntry` sits. */
-export const TILE = { minX: 3, minZ: 4, maxX: 5, maxZ: 6, low: 7, high: 8, follows: 9, error: 10, bytes: 11 } as const;
+export const TILE_ENTRY = { minX: 3, minZ: 4, maxX: 5, maxZ: 6, low: 7, high: 8, follows: 9, error: 10, bytes: 11 } as const;
 
 export const tileName = (level: number, x: number, z: number): string => `tile-${level}-${x}-${z}.bin`;
 

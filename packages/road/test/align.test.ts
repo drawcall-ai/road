@@ -84,3 +84,23 @@ it("throws for a roundabout no way joins", () => {
   const network = { junctions: [{ id: "lonely", at: [0, 0] as const, kind: "roundabout" as const }], ways: [] };
   expect(() => align(network)).toThrow(/lonely: a roundabout joins at least one way/);
 });
+
+it("cuts ways meeting nearly head on, with different widths, back no further than a straight crossing", () => {
+  const kinked = (z: number) =>
+    align({
+      junctions: [
+        { id: "t", at: [0, 0] },
+        { id: "east", at: [300, 0] },
+        { id: "west", at: [-300, z] },
+        { id: "north", at: [0, -300] },
+      ],
+      ways: [
+        { id: "wide", from: "t", to: "east", section: street({ lanes: 2, cycle: 1.6 }) },
+        { id: "narrow", from: "t", to: "west", section: street() },
+        { from: "t", to: "north", section: street() },
+      ],
+    });
+  const straight = kinked(0).get("narrow")?.drawn[0] ?? NaN;
+  expect(kinked(3).get("narrow")?.drawn[0]).toBeCloseTo(straight, 0);
+  expect(kinked(-3).get("narrow")?.drawn[0]).toBeCloseTo(straight, 0);
+});
