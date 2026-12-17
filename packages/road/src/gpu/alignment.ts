@@ -1,9 +1,9 @@
 import { float, If, Loop, mix, normalize, select, smoothstep, step, uint, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
-import { JUNCTION, PLANE } from "../layout.js";
+import { JUNCTION, PLANE } from "../format.js";
 import { RAISE, STRIP_KINDS } from "../alignment/section.js";
-import { MARKS } from "../junction/laid.js";
+import { MARKS } from "../layout/laid.js";
 import { ground, stripOf, styleOf, type Junction, type Reads, type Segment, type Way } from "./records.js";
 
 // The CPU specification of alignment/alignment.ts, written again in TSL: the surface of a segment at a parameter and
@@ -153,7 +153,7 @@ export const raiseOf = (kind: F): F =>
  * section's outer edges and the kinds of the outermost strips present, and boundary `at` (fractional, as
  * `Section.reference`).
  */
-export function layout(reads: Reads, section: U, s: F, strip: U, at: F = float(0)) {
+export function sectionAt(reads: Reads, section: U, s: F, strip: U, at: F = float(0)) {
   const head = reads.sections.element(section).toVar();
   const count = uint(head.x).toVar();
   const reference = head.y;
@@ -216,15 +216,12 @@ export function layout(reads: Reads, section: U, s: F, strip: U, at: F = float(0
     anchor: anchor.sub(centre),
     firstKind,
     lastKind,
-    extrusions: uint(head.z),
   };
 }
 
-export type Layout = ReturnType<typeof layout>;
-
 /** The kind of the strip under `offset` at station `s`, the first whose span holds it as `Alignment.sample` finds it; -1 for none. */
 export function kindAt(reads: Reads, section: U, s: F, offset: F): F {
-  const { count, first } = layout(reads, section, s, uint(0));
+  const { count, first } = sectionAt(reads, section, s, uint(0));
   const edge = first.toVar();
   const kind = float(-1).toVar();
   Loop({ start: uint(0), end: count, type: "uint", condition: "<" }, ({ i }) => {

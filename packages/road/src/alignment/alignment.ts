@@ -2,7 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { bezierPoint, bezierTangent } from "./bezier.js";
 import { boundaries, RAISE, smoothstep, stripWidth } from "./section.js";
 import { drawnRange, lagrange, type Segment } from "./segments.js";
-import { MARKS, type End, type LaidJunction, type LaidWay } from "../junction/laid.js";
+import { MARKS, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import { CLEARANCE, type Terrain } from "../terrain.js";
 
 // The CPU specification of a way's surface: where a station and an offset lie, from its segments as the GPU gets them.
@@ -42,8 +42,8 @@ export interface RoadFrame {
 /** A way's alignment, at the finest level of detail: plan curve, elevation and cant, and its section. */
 export class Alignment {
   constructor(
-    readonly way: LaidWay,
-    readonly segments: readonly Segment[],
+    private readonly way: LaidWay,
+    private readonly segments: readonly Segment[],
   ) {}
 
   get id(): string {

@@ -1,9 +1,10 @@
 import { bezierPoint } from "../alignment/bezier.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
-import { widthOf, type End, type LaidJunction, type LaidWay } from "../junction/laid.js";
-import { FORMAT, GORE, HEADER, headerSize, JUNCTION, MAGIC, MAX_ARMS, MAX_FACES, MAX_STRIPS, PLANE, sectionParts, SPAN } from "../layout.js";
+import { widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { GORE, HEADER, headerSize, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, PLANE, sectionParts, SPAN, type Counts } from "../format.js";
 import { minPixels, pixelsFor } from "./pyramid.js";
+import { FLANK_REACH } from "../terrain.js";
 import type { TableBuilder } from "./tables.js";
 
 // One tile's bytes, in the GPU layout of layout.ts, and what the index says of it.
@@ -25,7 +26,7 @@ export interface TileSummary {
   /** The range of absolute heights in it, null where none; and whether anything in it follows the terrain. */
   heights: [number, number] | null;
   follows: boolean;
-  counts: { segments: number; ways: number; sections: number; junctions: number; gores: number; spans: number };
+  counts: Counts;
 }
 
 export function encodeTile(content: TileContent, tables: TableBuilder): TileSummary {
@@ -84,7 +85,7 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
     segmentData.push(...segment.height, segment.taper ? 1 : 0);
     segmentData.push(...segment.weight, 0);
     segmentData.push(...segment.cant, 0);
-    const pad = widthOf(way) / 2 + 20;
+    const pad = widthOf(way) / 2 + FLANK_REACH;
     for (let i = 0; i < 8; i += 2) grow(b[i] ?? 0, b[i + 1] ?? 0, pad);
     segment.weight.forEach((w, i) => {
       if (w > 0) height(segment.height[i] ?? 0);
@@ -97,7 +98,7 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
   const goreData: number[] = [];
   content.junctions.forEach((junction, local) => {
     junctionData.push(...junctionRecord(junction, origin));
-    grow(junction.at[0], junction.at[1], junction.reach + 20);
+    grow(junction.at[0], junction.at[1], junction.reach + FLANK_REACH);
     if (junction.y !== undefined) height(junction.y);
     else follows = true;
     if (!close || !junction.gore) return;
@@ -107,8 +108,6 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
 
   const repeats = repeatTotals.length;
   const header = new Uint32Array(headerSize(repeats) * 4);
-  header[HEADER.magic] = MAGIC;
-  header[HEADER.version] = FORMAT;
   header[HEADER.segments] = content.segments.length;
   header[HEADER.ways] = ways.size;
   header[HEADER.sections] = sectionData.length / 4;
@@ -168,6 +167,7 @@ function encodeSection(way: LaidWay, close: boolean, tables: TableBuilder): numb
   const { strips, section } = way;
   if (strips.length === 0 || strips.length > MAX_STRIPS) throw new Error(`way ${way.id}: a section has 1 to ${MAX_STRIPS} strips, not ${strips.length}`);
   const extrusions = close ? (section.extrusions ?? []) : [];
+  if (extrusions.length > MAX_EXTRUSIONS) throw new Error(`way ${way.id}: a section has at most ${MAX_EXTRUSIONS} extrusions, not ${extrusions.length}`);
   const parts = sectionParts(strips.length, extrusions.length);
   const data = new Array<number>(parts.size * 4).fill(0);
   data.splice(0, 4, strips.length, way.reference, extrusions.length, 0);

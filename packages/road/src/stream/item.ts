@@ -25,9 +25,10 @@ export class LoadingItem {
     if (manager) queueMicrotask(() => manager.itemEnd(name));
   }
 
-  /** Report a failure, ending the item if held. */
+  /** Report a failure on the manager and end the item. */
   fail(): void {
     const { manager, name } = this;
     queueMicrotask(() => manager.itemError(name));
+    this.hold(false);
   }
 }

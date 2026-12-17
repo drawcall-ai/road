@@ -1,6 +1,14 @@
 import { expect, it } from "vitest";
 import { align } from "../src/index.js";
+import { layNetwork } from "../src/layout/network.js";
 import { town, ground } from "./fixtures/town.js";
+
+/** Way `id` of the town as laid out, to check samples against. */
+const laid = (id: string) => {
+  const way = layNetwork(town()).ways.find((candidate) => candidate.id === id);
+  if (!way) throw new Error(`no way ${id}`);
+  return way;
+};
 
 const terrain = {
   height: ground,
@@ -33,7 +41,7 @@ it("cuts ways back at intersections and roundabouts, and joins through ways at r
   const high = ways.get("high");
   if (!high) throw new Error("missing way");
   expect(high.drawn[1]).toBeLessThan(300 - 8);
-  expect(ways.get("in")?.drawn[1]).toBeCloseTo(ways.get("in")?.way.curve.length ?? 0, 6);
+  expect(ways.get("in")?.drawn[1]).toBeCloseTo(laid("in").curve.length, 6);
   expect(ways.has("roundabout-south")).toBe(true);
 });
 
@@ -44,7 +52,7 @@ it("meets the junction's plane at its trim, cross slope included", () => {
   const end = high.drawn[1];
   const left = high.sample(end, -6, terrain).position;
   const right = high.sample(end, 6, terrain).position;
-  const junction = high.way.end.junction;
+  const junction = laid("high").end.junction;
   if (!junction) throw new Error("no junction");
   const plane = (x: number, z: number) => {
     const h = (dx: number, dz: number) => ground(junction.at[0] + dx, junction.at[1] + dz);
@@ -61,8 +69,8 @@ it("holds a given height at a via point, and follows the terrain between points 
   const main = ways.get("main");
   const high = ways.get("high");
   if (!main || !high) throw new Error("missing ways");
-  const turn = main.way.curve.turns[0] ?? 0;
+  const turn = laid("main").curve.turns[0] ?? 0;
   expect(main.sample(turn, 0, terrain).position.y).toBeCloseTo(12, 3);
-  const [x, z] = high.way.curve.point(100);
+  const [x, z] = laid("high").curve.point(100);
   expect(high.sample(100, 0, terrain).position.y).toBeCloseTo(ground(x, z) + 0.15, 2);
 });

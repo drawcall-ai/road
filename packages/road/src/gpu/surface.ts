@@ -1,13 +1,13 @@
 import { DoubleSide, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import { float, Fn, If, max, mix, normalize, select, transformNormalToView, uint, uvec4, varyingProperty, vec3, vec4, vertexIndex } from "three/tsl";
 import { CLEARANCE } from "../terrain.js";
-import { FILLET, type Buffers } from "./buffers.js";
-import { MERGED, RIBBON_PIXELS } from "./cull.js";
+import { ENTRY, FILLET, MERGED, type Buffers } from "./buffers.js";
+import { RIBBON_PIXELS } from "./cull.js";
 import { corner, entryNode, isDraw, quadsNode } from "./draws.js";
 import { goreCover, stripCover, SURFACE, surfaceOf, trackCover } from "./paint.js";
 import { ground, junctionOf, segmentOf, tileOf, wayOf } from "./records.js";
-import { drop, filletOf, frameAt, lagrange, layout, planeHeight, planeNormal, raiseOf, surface } from "./spec.js";
-import { GORE } from "../layout.js";
+import { drop, filletOf, frameAt, lagrange, sectionAt, planeHeight, planeNormal, raiseOf, surface } from "./alignment.js";
+import { GORE } from "../format.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 
 // The road surface: every strip of every drawn segment, every junction plate and gore, pulled from the pools by
@@ -46,14 +46,14 @@ export function surfaceMaterial(buffers: Buffers): { material: MeshStandardNodeM
     normal.assign(vec3(0, 1, 0));
     const entry = entryNode(buffers);
     If(isDraw("strips0", "strips1", "strips2"), () => {
-      const strip = entry.bitAnd(31).toVar();
+      const strip = entry.mod(ENTRY.strips).toVar();
       const merged = strip.equal(MERGED).toVar();
       const { along, across } = corner(vertexIndex);
       const u = float(vertexIndex.div(6)).add(along).div(quadsNode).toVar();
-      const segment = segmentOf(reads, entry.shiftRight(5));
+      const segment = segmentOf(reads, entry.div(ENTRY.strips));
       const way = wayOf(reads, segment.way, segment.tile);
       const frame = frameAt(segment, u);
-      const lay = layout(reads, way.section, frame.sampled, select(merged, uint(0), strip));
+      const lay = sectionAt(reads, way.section, frame.sampled, select(merged, uint(0), strip));
       const left = select(merged, lay.first, lay.left).toVar();
       const right = select(merged, lay.last, lay.right).toVar();
       If(merged, () => {

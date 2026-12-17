@@ -3,7 +3,8 @@ import type { TileStore } from "../gpu/tiles.js";
 import type { TileNode } from "./tree.js";
 
 // Fetching and uploading tiles within a phone's budgets: a few fetches at a time, most wanted first, and about half a
-// megabyte copied to the GPU per frame. A tile that does not fit takes the room of those no view used for longest.
+// megabyte copied to the GPU per frame. A tile that does not fit takes the room of those no view used for longest; one
+// that does not fit beside what the view uses fails.
 
 const FETCHES = 4;
 const UPLOAD_BYTES = 512 * 1024;
@@ -17,8 +18,8 @@ export class Loads {
 
   constructor(
     private readonly index: RoadIndex,
-    private readonly store: TileStore,
-    private readonly onFail: (node: TileNode, error: Error) => void,
+    private readonly store: Pick<TileStore, "add" | "remove">,
+    private readonly onFail: (error: Error) => void,
   ) {}
 
   /** Whether a tile is on its way: fetching, or arrived and not yet uploaded. */
@@ -42,10 +43,7 @@ export class Loads {
         },
         (reason: unknown) => {
           this.fetching--;
-          node.state = "failed";
-          const error = reason instanceof Error ? reason : new Error(String(reason));
-          this.error ??= error;
-          this.onFail(node, error);
+          this.fail(node, reason instanceof Error ? reason : new Error(String(reason)));
         },
       );
     }
@@ -64,14 +62,24 @@ export class Loads {
       if (!data) continue;
       let resident = this.store.add(data, node.origin, node.box);
       while (!resident && this.evict(frame)) resident = this.store.add(data, node.origin, node.box);
-      if (!resident) return;
+      this.arrived.delete(node);
+      node.data = null;
+      if (!resident) {
+        this.fail(node, new Error(`Roads: tile ${node.name} does not fit beside the tiles the view needs: the view needs more than a Roads holds`));
+        continue;
+      }
       budget -= data.byteLength;
       node.resident = resident;
-      node.data = null;
       node.state = "resident";
-      this.arrived.delete(node);
+      node.used = frame;
       this.resident.add(node);
     }
+  }
+
+  private fail(node: TileNode, error: Error): void {
+    node.state = "failed";
+    this.error ??= error;
+    this.onFail(error);
   }
 
   /** Every resident tile. */

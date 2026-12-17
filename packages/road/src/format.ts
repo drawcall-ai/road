@@ -1,27 +1,92 @@
-// The GPU layout of a tile, which the baker writes and the shaders read in place: records of vec4s of f32, laid out
-// in a tile's file as the storage pools hold them, so that loading a tile copies its bytes and parses nothing but its
-// header. Indices within a record are tile-local; the shaders add the bases the tile got in each pool, found through
-// the tile slot that loading stamps into each segment, junction and gore. Integers are stored as exact f32 values,
-// colours as their 24-bit sRGB hex.
+// What a bake writes: `index.json`, which lists the tiles, and a file per tile in the GPU layout the shaders read in
+// place: records of vec4s of f32, laid out as the storage pools hold them, so that loading a tile copies its bytes and
+// parses nothing but its header. Indices within a record are tile-local; the shaders add the bases the tile got in each
+// pool, found through the tile slot that loading stamps into each segment, junction and gore. Integers are stored as
+// exact f32 values, colours as their 24-bit sRGB hex.
+
+/** The format's version: bump it with any change to what a bake writes, which bakes every network again. */
+export const FORMAT = 1;
+
+/** The tile pyramid: a quadtree over the network's square, from its root at level 0 to its leaves. */
+export interface Grid {
+  /** The root tile's south-west corner (smallest x and z) and size. */
+  x: number;
+  z: number;
+  size: number;
+  /** The leaves' level. */
+  leaves: number;
+}
+
+/** What every tile shares, numbered as tiles refer to it. */
+export interface Tables {
+  /** Per style, STYLE.lines lines of offset width painted gap; style 0 paints nothing. */
+  styles: number[][];
+  /** Outline points, x and y in turn. */
+  outlines: number[];
+  /** Each repeat name, the radius its objects fit in, and the most instances of it a tile places. */
+  repeats: { name: string; extent: number; most: number }[];
+}
+
+/** The kinds of records a tile holds, in the order its file lays them out after its header. */
+export const KINDS = ["segments", "ways", "sections", "junctions", "gores", "spans"] as const;
+export type Kind = (typeof KINDS)[number];
+
+/** A value for each kind of record. */
+export const byKind = <T>(value: (kind: Kind) => T): Record<Kind, T> => ({
+  segments: value("segments"),
+  ways: value("ways"),
+  sections: value("sections"),
+  junctions: value("junctions"),
+  gores: value("gores"),
+  spans: value("spans"),
+});
+
+/** Records of each kind in a tile. */
+export type Counts = Record<Kind, number>;
+
+/** What `index.json` holds: the pyramid, its tiles, the tables every tile shares, and the most of each record any tile holds. */
+export interface IndexFile extends Tables {
+  grid: Grid;
+  tiles: TileEntry[];
+  most: Counts;
+}
+
+/**
+ * A tile: its level and cell, its geometry's extent in x and z, the range of its absolute heights (null where none),
+ * whether anything follows the terrain, its geometric error and its file's size, 0 for a tile with nothing of its own
+ * above tiles that do.
+ */
+export type TileEntry = [
+  level: number,
+  x: number,
+  z: number,
+  minX: number,
+  minZ: number,
+  maxX: number,
+  maxZ: number,
+  low: number | null,
+  high: number | null,
+  follows: 0 | 1,
+  error: number,
+  bytes: number,
+];
+
+export const tileName = (level: number, x: number, z: number): string => `tile-${level}-${x}-${z}.bin`;
 
 /** The tile slot stamped into records no loaded tile owns. */
 export const NO_TILE = 65535;
 
-/** The tile file's header: u32 words, then one u32 per repeat name, padded to whole vec4s. */
+/** The tile file's header: u32 counts of its records, then one u32 per repeat name, padded to whole vec4s. */
 export const HEADER = {
-  magic: 0,
-  version: 1,
-  segments: 2,
-  ways: 3,
-  sections: 4,
-  junctions: 5,
-  gores: 6,
-  spans: 7,
-  repeats: 8,
-  words: 16,
+  segments: 0,
+  ways: 1,
+  sections: 2,
+  junctions: 3,
+  gores: 4,
+  spans: 5,
+  repeats: 6,
+  words: 8,
 } as const;
-export const MAGIC = 0x44414f52;
-export const FORMAT = 1;
 
 /** vec4s of the header with `repeats` repeat totals after its words. */
 export const headerSize = (repeats: number): number => Math.ceil((HEADER.words + repeats) / 4);
@@ -118,6 +183,8 @@ export function sectionParts(strips: number, extrusions: number): { markings: nu
 
 /** The most strips a section has: the presence mask is 16 bits of an f32. */
 export const MAX_STRIPS = 16;
+/** The most extrusions a section has. */
+export const MAX_EXTRUSIONS = 8;
 /** The most faces an extrusion's outline has. */
 export const MAX_FACES = 6;
 

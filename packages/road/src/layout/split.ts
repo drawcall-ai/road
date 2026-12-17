@@ -28,7 +28,8 @@ export interface Split {
 export function splitOf(junction: Junction, arms: readonly Arm[]): Split {
   if (arms.length !== 3) throw new Error(`junction ${junction.id}: a ${junction.kind} joins three ways, not ${arms.length}`);
   // The through ways are the two most nearly opposite.
-  const triples = arms.map((_, i): [Arm, Arm, Arm] => [arms[i] ?? fail(""), arms[(i + 1) % 3] ?? fail(""), arms[(i + 2) % 3] ?? fail("")]);
+  const arm = (i: number) => arms[i % 3] ?? fail(`junction ${junction.id}: no arm ${i % 3}`);
+  const triples = arms.map((_, i): [Arm, Arm, Arm] => [arm(i), arm(i + 1), arm(i + 2)]);
   const [a, b, branch] = triples.reduce((best, triple) => (dot(triple[0].away, triple[1].away) < dot(best[0].away, best[1].away) ? triple : best));
   const [along, opposite] = dot(a.away, branch.away) > dot(b.away, branch.away) ? [a, b] : [b, a];
   const sum: Point = [along.away[0] - opposite.away[0], along.away[1] - opposite.away[1]];

@@ -1,9 +1,10 @@
 import { DoubleSide, MeshStandardNodeMaterial } from "three/webgpu";
 import { abs, clamp, float, Fn, If, mix, normalize, select, transformNormalToView, uint, varyingProperty, vec3, vertexIndex } from "three/tsl";
-import { FILLET, type Buffers } from "./buffers.js";
+import { FLANK_REACH } from "../terrain.js";
+import { ENTRY, FILLET, type Buffers } from "./buffers.js";
 import { corner, entryNode, isDraw, quadsNode } from "./draws.js";
 import { ground, junctionOf, segmentOf, wayOf } from "./records.js";
-import { drop, filletOf, frameAt, layout, planeHeight, raiseOf, surface } from "./spec.js";
+import { drop, filletOf, frameAt, sectionAt, planeHeight, raiseOf, surface } from "./alignment.js";
 
 // What closes a way down to the ground at its outer edges: an embankment where it lies above the terrain, a cutting
 // where it lies below, the edge and underside of a deck where it lies high above; and the skirt under a plate's rim.
@@ -13,7 +14,6 @@ const DECK_ABOVE = 4;
 const DECK_DEPTH = 1.2;
 /** Run of a slope per metre of rise. */
 const SLOPE = 1.5;
-const MAX_SLOPE = 40;
 /** How far slopes and skirts reach into the ground, below a terrain mesh's approximation of it. */
 const SINK = 0.5;
 
@@ -47,23 +47,23 @@ export function flankMaterial(buffers: Buffers): MeshStandardNodeMaterial {
         normal.assign(vec3(outward.x, 0, outward.y));
       });
     }).Else(() => {
-      const right = entry.bitAnd(1).equal(1).toVar();
+      const right = entry.mod(ENTRY.flanks).equal(1).toVar();
       const outward = select(right, float(1), float(-1));
       const within = vertexIndex.mod(12);
       const { along, across } = corner(within.mod(6));
       const row = within.div(6).add(uint(across)).toVar();
       const u = float(vertexIndex.div(12)).add(along).div(quadsNode).toVar();
-      const segment = segmentOf(reads, entry.shiftRight(1));
+      const segment = segmentOf(reads, entry.div(ENTRY.flanks));
       const way = wayOf(reads, segment.way, segment.tile);
       const frame = frameAt(segment, u);
-      const lay = layout(reads, way.section, frame.sampled, uint(0));
+      const lay = sectionAt(reads, way.section, frame.sampled, uint(0));
       const edge = select(right, lay.last, lay.first);
       const shape = surface(reads, segment, way, frame, u, edge);
       const top = shape.height.add(raiseOf(select(right, lay.lastKind, lay.firstKind)).mul(drop(way, frame.s))).toVar();
       const out = frame.right.mul(outward).toVar();
       const above = top.sub(ground(reads, shape.at.add(out.mul(1.5)))).toVar();
       const deck = above.greaterThan(DECK_ABOVE).toVar();
-      const run = clamp(abs(above).mul(SLOPE), 1, MAX_SLOPE);
+      const run = clamp(abs(above).mul(SLOPE), 1, FLANK_REACH);
       const foot = shape.at.add(out.mul(run)).toVar();
       const footY = ground(reads, foot).sub(SINK).toVar();
       const deckY = top.sub(DECK_DEPTH);

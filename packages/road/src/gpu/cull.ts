@@ -1,10 +1,10 @@
 import { atomicAdd, atomicLoad, atomicStore, dot, float, Fn, If, instanceIndex, Loop, max, min, select, sqrt, storage, uint, vec3 } from "three/tsl";
 import type { ComputeNode, Node } from "three/webgpu";
-import { GORE, JUNCTION, SEGMENT } from "../layout.js";
-import { DRAWS, MAX_TILES, drawIndex, type Buffers } from "./buffers.js";
+import { GORE, JUNCTION, SEGMENT } from "../format.js";
+import { DRAWS, ENTRY, MAX_TILES, MERGED, drawIndex, type Buffers } from "./buffers.js";
 import { extrusionOf, ground, junctionOf, segmentOf, tileOf, wayOf } from "./records.js";
-import { lagrange } from "./spec.js";
-import { CLEARANCE } from "../terrain.js";
+import { lagrange } from "./alignment.js";
+import { CLEARANCE, FLANK_REACH } from "../terrain.js";
 
 // Each frame, for the camera: which segments, junctions and gores draw, how finely, and as what. One invocation per
 // pool record sorts it into the lists of the indirect draws, all by the same rules: inside the frustum, and at least
@@ -20,9 +20,6 @@ const TOLERANCE_PIXELS = 0.5;
 const FLANK_PIXELS = 3;
 /** Size on screen below which an extrusion is left out. */
 const EXTRUSION_PIXELS = 0.5;
-
-/** Strip index in a strips list entry that stands for the merged ribbon. */
-export const MERGED = 16;
 
 export function cullPass(buffers: Buffers): ComputeNode {
   const reads = buffers.writes;
@@ -56,13 +53,13 @@ export function cullPass(buffers: Buffers): ComputeNode {
       const tileSlot = uint(reads.segments.element(i.mul(SEGMENT.size).add(SEGMENT.weight)).w);
       If(tileSlot.lessThan(uint(MAX_TILES)), () => {
         const segment = segmentOf(reads, i);
-        If(segment.tile.drawn.equal(1), () => {
+        If(segment.tile.shown.equal(1), () => {
           const way = wayOf(reads, segment.way, segment.tile);
           const [p0, p1, p2, p3] = segment.points;
           const middle = p0.add(p1).add(p2).add(p3).mul(0.25).toVar();
           const radius = max(max(p0.sub(middle).length(), p1.sub(middle).length()), max(p2.sub(middle).length(), p3.sub(middle).length()))
             .add(way.width.mul(0.5))
-            .add(12);
+            .add(FLANK_REACH);
           const height = lagrange(segment.height, float(0.5))
             .mul(lagrange(segment.weight, float(0.5)))
             .add(
@@ -82,7 +79,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
             const bucket = select(n.lessThanEqual(2), uint(0), select(n.lessThanEqual(8), uint(1), uint(2))).toVar();
             const strips = uint(drawIndex("strips0")).add(bucket);
             If(merged, () => {
-              put(strips, reserve(strips, 1), i.mul(32).add(MERGED));
+              put(strips, reserve(strips, 1), i.mul(ENTRY.strips).add(MERGED));
             }).Else(() => {
               const present = uint(0).toVar();
               const eachStrip = (body: (bit: Node<"uint">) => void) =>
@@ -93,7 +90,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
               const first = reserve(strips, present);
               const k = uint(0).toVar();
               eachStrip((bit) => {
-                put(strips, first.add(k), i.mul(32).add(bit));
+                put(strips, first.add(k), i.mul(ENTRY.strips).add(bit));
                 k.addAssign(1);
               });
               const head = reads.sections.element(way.section).toVar();
@@ -108,15 +105,15 @@ export function cullPass(buffers: Buffers): ComputeNode {
               const start = reserve(kind, shown);
               const j = uint(0).toVar();
               eachShown((e) => {
-                put(kind, start.add(j), i.mul(8).add(e));
+                put(kind, start.add(j), i.mul(ENTRY.extrusions).add(e));
                 j.addAssign(1);
               });
             });
             If(wide.greaterThanEqual(FLANK_PIXELS).and(way.ring.equal(0)), () => {
               const flanks = uint(drawIndex("flanks0")).add(bucket);
               const first = reserve(flanks, 2);
-              put(flanks, first, i.mul(2));
-              put(flanks, first.add(1), i.mul(2).add(1));
+              put(flanks, first, i.mul(ENTRY.flanks));
+              put(flanks, first.add(1), i.mul(ENTRY.flanks).add(1));
             });
           });
         });
@@ -127,7 +124,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
         const tileSlot = uint(reads.junctions.element(j.mul(JUNCTION.size).add(JUNCTION.head)).w);
         If(tileSlot.lessThan(uint(MAX_TILES)), () => {
           const junction = junctionOf(reads, j);
-          If(junction.tile.drawn.equal(1).and(junction.arms.greaterThan(0)), () => {
+          If(junction.tile.shown.equal(1).and(junction.arms.greaterThan(0)), () => {
             const ppm = onScreen(
               vec3(junction.centre.x, junction.plane.x.sub(camera.y), junction.centre.y),
               junction.reach.add(junction.width.mul(0.5)).add(5),
@@ -150,7 +147,7 @@ export function cullPass(buffers: Buffers): ComputeNode {
         If(tileSlot.lessThan(uint(MAX_TILES)), () => {
           const tile = tileOf(reads, tileSlot);
           const junction = junctionOf(reads, tile.junctions.add(uint(head.x)));
-          If(tile.drawn.equal(1), () => {
+          If(tile.shown.equal(1), () => {
             const ppm = onScreen(vec3(junction.centre.x, junction.plane.x.sub(camera.y), junction.centre.y), junction.reach.mul(2).add(20));
             If(ppm.mul(3).greaterThanEqual(1), () => {
               const gores = uint(drawIndex("gores"));

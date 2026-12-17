@@ -1,5 +1,5 @@
 import { Box3, Vector3 } from "three/webgpu";
-import { tileName, type IndexFile } from "../bake/index.js";
+import { tileName, type IndexFile } from "../format.js";
 import type { Resident } from "../gpu/tiles.js";
 import type { Terrain } from "../terrain.js";
 
@@ -69,14 +69,15 @@ export function measure(node: TileNode, terrain: Terrain): void {
   const { min, max } = node.box;
   let [low, high] = [node.low ?? Infinity, node.high ?? -Infinity];
   if (node.follows || node.low === null) {
-    for (let i = 0; i <= 4; i++)
-      for (let j = 0; j <= 4; j++) {
-        const h = terrain.height(min.x + ((max.x - min.x) * i) / 4, min.z + ((max.z - min.z) * j) / 4);
+    for (let i = 0; i <= 8; i++)
+      for (let j = 0; j <= 8; j++) {
+        const h = terrain.height(min.x + ((max.x - min.x) * i) / 8, min.z + ((max.z - min.z) * j) / 8);
         low = Math.min(low, h);
         high = Math.max(high, h);
       }
   }
-  // Room for terrain between the samples, flanks reaching below and extrusions above.
-  min.y = low - 15;
-  max.y = high + 10;
+  // Room for terrain between the samples, more the farther apart they lie, flanks reaching below and extrusions above.
+  const room = 10 + 0.05 * Math.max(max.x - min.x, max.z - min.z);
+  min.y = low - room;
+  max.y = high + room;
 }

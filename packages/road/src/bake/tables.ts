@@ -1,16 +1,8 @@
 import type { Extrusion, Marking, Repeat } from "../network/types.js";
-import { STYLE } from "../layout.js";
+import { STYLE, type Tables } from "../format.js";
 
 // What every tile shares, numbered as tiles refer to it: marking styles, extrusion outlines and repeat names. The index
 // carries them; the GPU holds them for every tile.
-
-export interface Tables {
-  /** Per style, STYLE.lines lines of offset width painted gap; style 0 paints nothing. */
-  styles: number[][];
-  /** Outline points, x and y in turn. */
-  outlines: number[];
-  repeats: { name: string; extent: number; most: number }[];
-}
 
 export class TableBuilder {
   readonly tables: Tables = { styles: [new Array<number>(STYLE.lines * 4).fill(0)], outlines: [], repeats: [] };

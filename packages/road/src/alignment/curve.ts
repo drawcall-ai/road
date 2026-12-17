@@ -90,7 +90,7 @@ export function planCurve(start: Point, via: readonly Via[], end: Point, leave?:
     if (leave) corners = withTangent(corners, leave, "leave");
     if (back) corners = withTangent(corners.slice().reverse(), back, "reach").reverse();
   }
-  return layout(corners, via.length);
+  return curveThrough(corners, via.length);
 }
 
 interface Corner {
@@ -159,7 +159,7 @@ function withTangent(given: Corner[], tangent: Tangent, end: "leave" | "reach"):
   return [first, { at: pointAt(high), radius: tangent.radius, spiral: 0, virtual: end }, ...corners.slice(1)];
 }
 
-function layout(corners: readonly Corner[], vias: number): PlanCurve {
+function curveThrough(corners: readonly Corner[], vias: number): PlanCurve {
   const pieces: Piece[] = [];
   const turns: number[] = new Array<number>(vias).fill(0);
   const mark = (at: Corner, s: number) => {

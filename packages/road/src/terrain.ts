@@ -22,3 +22,6 @@ export const flatTerrain: Terrain = {
  * centre: room for a terrain mesh that only approximates its height function.
  */
 export const CLEARANCE = 0.15;
+
+/** How far an embankment or cutting reaches out from a way's edge at most: what bounds and culling allow around a way. */
+export const FLANK_REACH = 40;

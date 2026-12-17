@@ -52,11 +52,12 @@ export function layNetwork(network: RoadNetwork): LaidNetwork {
   while (pending.length > 0) {
     const ready = pending.findIndex((i) => curves[branches.get(i)?.opposite.way ?? -1] !== undefined);
     if (ready < 0) throw new Error("network: ramps and turnouts branch off each other in a cycle");
-    const i = pending.splice(ready, 1)[0] ?? fail("network: no branch");
+    const i = pending.splice(ready, 1)[0] ?? fail("network: no branch is ready");
     const split = branches.get(i) ?? fail(`network: no split for way ${i}`);
     const opposite = split.opposite.way;
     const section = network.ways[opposite]?.section ?? fail(`network: no way ${opposite}`);
-    const at = branchPoint(split, curves[opposite] ?? fail(""), strips[opposite] ?? fail(""), defaultReference(section));
+    const laidOut = (i: number) => fail(`network: way ${i} was not laid out before its branch`);
+    const at = branchPoint(split, curves[opposite] ?? laidOut(opposite), strips[opposite] ?? laidOut(opposite), defaultReference(section));
     const { from, to } = endsOf(i);
     layWay(i, split.branch.side === "start" ? at : from.at, split.branch.side === "end" ? at : to.at);
   }

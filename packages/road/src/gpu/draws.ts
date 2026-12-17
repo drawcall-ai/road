@@ -17,7 +17,7 @@ const draws = new WeakMap<Object3D, DrawOf>();
 const of = (object: Object3D | null): DrawOf => (object && draws.get(object)) || { draw: 0, start: 0, quads: 1 };
 
 /** Which draw the mesh being drawn is (see DRAWS). */
-export const drawNode = uniform(0, "uint").onObjectUpdate(({ object }) => of(object).draw);
+const drawNode = uniform(0, "uint").onObjectUpdate(({ object }) => of(object).draw);
 /** Where the mesh's list starts. */
 const startNode = uniform(0, "uint").onObjectUpdate(({ object }) => of(object).start);
 /** Quads along a segment for the mesh's bucket. */

@@ -22,13 +22,12 @@ export function valleyScene(index: RoadIndex) {
   // Everything that streams holds an item here while the view misses what it needs.
   const manager = new LoadingManager();
   const roads = new Roads(index, { terrain, manager });
-  const lods = drawRepeats(roads, manager);
+  drawRepeats(roads, manager);
   const land = ground();
   scene.add(land, roads);
   return {
     scene,
     roads,
-    lods,
     manager,
     /** Keep the ground and the sun's shadows around `camera`. */
     follow(camera: Camera) {

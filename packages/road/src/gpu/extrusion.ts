@@ -1,10 +1,10 @@
 import { DoubleSide, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import { float, Fn, If, normalize, select, transformNormalToView, uint, varyingProperty, vec3, vec4, vertexIndex } from "three/tsl";
-import { MAX_FACES } from "../layout.js";
-import type { Buffers } from "./buffers.js";
+import { MAX_FACES } from "../format.js";
+import { ENTRY, type Buffers } from "./buffers.js";
 import { corner, entryNode, quadsNode } from "./draws.js";
 import { extrusionOf, segmentOf, wayOf } from "./records.js";
-import { drop, frameAt, layout, linearColor, surface } from "./spec.js";
+import { drop, frameAt, sectionAt, linearColor, surface } from "./alignment.js";
 
 // Outlines swept along ways: rails, barriers, kerbs. Each instance is one extrusion of one segment, MAX_FACES faces of
 // quads along it, its outline read from the shared table; faces past the outline's end collapse.
@@ -28,9 +28,9 @@ export function extrusionMaterial(buffers: Buffers): MeshStandardNodeMaterial {
     const face = vertexIndex.mod(perQuad).div(6).toVar();
     const { along, across } = corner(vertexIndex.mod(6));
     const u = float(vertexIndex.div(perQuad)).add(along).div(quadsNode).toVar();
-    const segment = segmentOf(reads, entry.shiftRight(3));
+    const segment = segmentOf(reads, entry.div(ENTRY.extrusions));
     const way = wayOf(reads, segment.way, segment.tile);
-    const extrusion = extrusionOf(reads, way.section, uint(reads.sections.element(way.section).x), entry.bitAnd(7));
+    const extrusion = extrusionOf(reads, way.section, uint(reads.sections.element(way.section).x), entry.mod(ENTRY.extrusions));
     If(face.add(1).lessThan(extrusion.points), () => {
       const pointAt = (i: Node<"uint">) => {
         const four = reads.outlines.element(i.div(2)).toVar();
@@ -41,7 +41,7 @@ export function extrusionMaterial(buffers: Buffers): MeshStandardNodeMaterial {
       const to = pointAt(start.add(1)).toVar();
       const point = select(across.greaterThan(0.5), to, from);
       const frame = frameAt(segment, u);
-      const anchor = layout(reads, way.section, frame.sampled, uint(0), extrusion.at).anchor;
+      const anchor = sectionAt(reads, way.section, frame.sampled, uint(0), extrusion.at).anchor;
       const shape = surface(reads, segment, way, frame, u, anchor.add(extrusion.offset).add(point.x));
       position.assign(vec3(shape.at.x, shape.height.add(point.y.mul(drop(way, frame.s))).sub(camera.y), shape.at.y));
       const d = to.sub(from);

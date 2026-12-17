@@ -1,5 +1,7 @@
-import { widthOf, type LaidNetwork, type LaidWay } from "../junction/laid.js";
+import { widthOf, type LaidNetwork, type LaidWay } from "../layout/laid.js";
 import type { Detail } from "../alignment/segments.js";
+import type { Grid } from "../format.js";
+import { FLANK_REACH } from "../terrain.js";
 
 // The tile pyramid: a quadtree over the network's square, its root at level 0 and its leaves, LEAF metres across, at
 // level `leaves`. Every level cuts ways at its own grid lines, which finer levels cut at too: where tiles of different
@@ -8,15 +10,6 @@ import type { Detail } from "../alignment/segments.js";
 export const LEAF = 256;
 /** Each level's geometric error is its tile size over this: what it may leave out or simplify. */
 const ERROR_SCALE = 512;
-
-export interface Grid {
-  /** The root tile's south-west corner (smallest x and z) and size. */
-  x: number;
-  z: number;
-  size: number;
-  /** The leaves' level. */
-  leaves: number;
-}
 
 /** The pyramid covering every way and junction of `network`, with room for flanks. */
 export function gridOf({ ways, junctions }: LaidNetwork): Grid {
@@ -28,11 +21,11 @@ export function gridOf({ ways, junctions }: LaidNetwork): Grid {
     maxZ = Math.max(maxZ, z + pad);
   };
   for (const way of ways) {
-    const pad = widthOf(way) + 40;
+    const pad = widthOf(way) / 2 + FLANK_REACH;
     for (let s = 0; s <= way.curve.length; s += 10) add(...way.curve.point(s), pad);
     add(...way.curve.point(way.curve.length), pad);
   }
-  for (const junction of junctions) add(...junction.at, junction.reach + 40);
+  for (const junction of junctions) add(...junction.at, junction.reach + FLANK_REACH);
   if (!Number.isFinite(minX)) return { x: -LEAF / 2, z: -LEAF / 2, size: LEAF, leaves: 0 };
   const extent = Math.max(maxX - minX, maxZ - minZ);
   const leaves = Math.max(0, Math.ceil(Math.log2(extent / LEAF)));

@@ -79,6 +79,7 @@ export class Roads extends Object3D {
   private readonly anchor = new Group();
   private readonly meshes: Mesh[];
   private renderer: Renderer | null = null;
+  private failure: Error | undefined;
   private frame = 0;
   private disposed = false;
   private readonly eye = new Vector3();
@@ -117,15 +118,26 @@ export class Roads extends Object3D {
     this.add(this.anchor, ...repeats);
   }
 
-  /** The first failure to load a tile; the tiles above it draw in its place. */
+  /**
+   * What went wrong: the first tile that failed to load, whose coarser tiles draw in its place; or what stopped the
+   * Roads drawing, such as a renderer without full WebGPU, which it also throws outside the render.
+   */
   get error(): Error | undefined {
-    return this.loads.error;
+    return this.failure ?? this.loads.error;
   }
 
   /** Stream and cull for `camera`, as the renderer does before drawing with it; shadow maps draw what the camera's view drew. */
   update(camera: Camera): void {
     const { renderer } = this;
-    if (this.disposed || !renderer || inShadowMap(this)) return;
+    if (this.failure || this.disposed || !renderer || inShadowMap(this)) return;
+    try {
+      this.stream(camera, renderer);
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  private stream(camera: Camera, renderer: Renderer): void {
     this.frame++;
     this.updateWorldMatrix(true, false);
     const toLocal = matrix.copy(this.matrixWorld).invert();
@@ -153,8 +165,8 @@ export class Roads extends Object3D {
     if (this.store.origin.distanceTo(flat.set(eye.x, 0, eye.z)) > REBASE)
       this.store.rebase(flat.set(Math.round(eye.x / 100) * 100, 0, Math.round(eye.z / 100) * 100));
 
-    const drawn = new Set(selection.draw);
-    for (const node of this.loads.residents) if (node.resident) this.store.draw(node.resident, drawn.has(node), [eye.x, eye.z]);
+    const shown = new Set(selection.draw);
+    for (const node of this.loads.residents) if (node.resident) this.store.show(node.resident, shown.has(node), [eye.x, eye.z]);
     this.store.commit();
     const { uniforms } = this.buffers;
     uniforms.camera.value.copy(eye);
@@ -204,16 +216,30 @@ export class Roads extends Object3D {
 
   /** `renderer`, which three hands a mesh's draw, draws the Roads: checked, the first time. */
   private see(renderer: unknown): void {
-    if (this.renderer === renderer) return;
-    if (!(renderer instanceof Renderer)) throw new Error("Roads: three drew a mesh of it without a renderer of three/webgpu");
-    if (this.renderer) throw new Error("Roads: draws with the first renderer that renders it, and another renders it now");
+    if (this.renderer === renderer || this.failure) return;
+    if (!(renderer instanceof Renderer)) return this.fail("Roads: three drew a mesh of it without a renderer of three/webgpu");
+    if (this.renderer) return this.fail("Roads: draws with the first renderer that renders it, and another renders it now");
     if (Reflect.get(renderer.backend, "isWebGPUBackend") !== true)
-      throw new Error("Roads: draws with WebGPU only, but its renderer runs another backend (WebGPURenderer falls back to WebGL2 where WebGPU is missing)");
+      return this.fail("Roads: draws with WebGPU only, but its renderer runs another backend (WebGPURenderer falls back to WebGL2 where WebGPU is missing)");
     if (Reflect.get(renderer.backend, "compatibilityMode") === true)
-      throw new Error(
+      return this.fail(
         "Roads: needs full WebGPU, as its shaders read storage buffers while placing vertices, and this device offers only WebGPU's compatibility mode",
       );
     this.renderer = renderer;
+  }
+
+  /**
+   * Stop drawing for good, reporting why: as `error`, on the manager, and thrown in a microtask, outside three's render,
+   * which a throw inside would leave unable to render again.
+   */
+  private fail(reason: unknown): void {
+    const error = reason instanceof Error ? reason : new Error(String(reason));
+    this.failure = error;
+    this.anchor.visible = false;
+    this.item.fail();
+    queueMicrotask(() => {
+      throw error;
+    });
   }
 }
 

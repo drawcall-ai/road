@@ -2,7 +2,7 @@ import type { Point } from "../network/types.js";
 import type { LaidWay } from "./laid.js";
 import { boundaries } from "../alignment/section.js";
 import { intoWay, rightOf, type Side } from "./arms.js";
-import { GORE } from "../layout.js";
+import { GORE } from "../format.js";
 
 /** How far apart the two edges are where the hatched gore ends in its nose. */
 const NOSE = 2.5;

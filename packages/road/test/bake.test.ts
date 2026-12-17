@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { bake, tileName, type IndexFile } from "../src/bake/index.js";
-import { HEADER, MAGIC } from "../src/layout.js";
+import { bake } from "../src/bake/index.js";
+import { tileName, type IndexFile } from "../src/format.js";
 import { town } from "./fixtures/town.js";
 
 const indexOf = (outputs: Record<string, Uint8Array>): IndexFile => JSON.parse(new TextDecoder().decode(outputs["index.json"]));
@@ -14,7 +14,6 @@ it("writes an index and one file per tile with content, every tile reachable fro
     if (level > 0) expect(names.has(tileName(level - 1, x >> 1, z >> 1))).toBe(true);
     const file = outputs[tileName(level, x, z)];
     expect(file?.byteLength ?? 0).toBe(bytes);
-    if (file) expect(new Uint32Array(file.buffer, file.byteOffset, HEADER.words)[HEADER.magic]).toBe(MAGIC);
   }
   expect(Object.keys(outputs)).toHaveLength(index.tiles.filter((tile) => tile[11] > 0).length + 1);
   expect(index.repeats.map(({ name }) => name).sort()).toEqual(["lamp", "mast", "post", "sleeper"]);

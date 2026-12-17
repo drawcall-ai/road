@@ -9,6 +9,5 @@ packages/road/README.md
 packages/*/LICENSE
 *.tgz
 
-# Warmed caches: the example's and the Node loader test's.
-examples/*/public/_cache/
+# The Node loader test saves its tiles here.
 packages/road/test/loader/public/_cache/

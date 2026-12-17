@@ -1,9 +1,6 @@
-import type { IndexFile } from "../bake/index.js";
+import type { IndexFile } from "../format.js";
 
-/**
- * A baked network: its index, which lists the tiles, and how to fetch a tile's bytes. `Roads` streams from it.
- * `CachedRoadLoader` makes one; so can an app with the outputs of a bake of its own.
- */
+/** A baked network: its index, which lists the tiles, and how to fetch a tile's bytes. `Roads` streams from it. */
 export class RoadIndex {
   private readonly started = new Map<string, Promise<Uint8Array>>();
 

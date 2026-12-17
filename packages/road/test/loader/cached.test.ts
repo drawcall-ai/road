@@ -3,7 +3,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { CachedRoadLoader } from "../../src/index.js";
+// The Node entry, as the cache plugin loads it.
+import { CachedRoadLoader } from "../../src/node.js";
 import { bake } from "../../src/bake/index.js";
 import { town } from "../fixtures/town.js";
 

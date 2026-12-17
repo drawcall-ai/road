@@ -1,7 +1,7 @@
 import { IndirectStorageBufferAttribute, StorageBufferAttribute, Vector3, Vector4 } from "three/webgpu";
 import { storage, uniform } from "three/tsl";
-import type { IndexFile } from "../bake/index.js";
-import { GORE, JUNCTION, MAX_ARMS, MAX_FACES, SEGMENT, SPAN, WAY } from "../layout.js";
+import type { IndexFile } from "../format.js";
+import { GORE, JUNCTION, MAX_ARMS, MAX_EXTRUSIONS, MAX_FACES, MAX_STRIPS, SEGMENT, SPAN, WAY } from "../format.js";
 import type { Terrain } from "../terrain.js";
 import { Pool } from "./pool.js";
 import { TILE_STRIDE, type Reads } from "./records.js";
@@ -20,6 +20,14 @@ export const REPEAT_BLOCKS = 48;
 export const QUADS = [2, 8, 32] as const;
 /** Quads along each fillet of a plate. */
 export const FILLET = 8;
+
+/**
+ * What an entry of each kind of list names: a record times this, plus the strip (or MAX_STRIPS for the merged ribbon),
+ * the flank's side (0 left, 1 right) or the extrusion.
+ */
+export const ENTRY = { strips: MAX_STRIPS + 1, flanks: 2, extrusions: MAX_EXTRUSIONS } as const;
+/** A strips entry's index for the whole section as one ribbon. */
+export const MERGED = MAX_STRIPS;
 
 /** The indirect draws, in the order of their arguments and list regions. */
 export const DRAWS = [

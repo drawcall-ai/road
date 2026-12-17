@@ -1,46 +1,15 @@
 import type { RoadNetwork } from "../network/types.js";
-import { layNetwork } from "../junction/network.js";
-import type { LaidJunction, LaidWay } from "../junction/laid.js";
+import { layNetwork } from "../layout/network.js";
+import type { LaidJunction, LaidWay } from "../layout/laid.js";
 import { segmentsOf } from "../alignment/segments.js";
-import { crossings, detailOf, errorOf, gridOf, keeps, leafCrossings, tileSize, type Grid } from "./pyramid.js";
-import { TableBuilder, type Tables } from "./tables.js";
-import { encodeTile, midpoint, type TileContent, type TileSummary } from "./tile.js";
+import { crossings, detailOf, errorOf, gridOf, keeps, leafCrossings, tileSize } from "./pyramid.js";
+import { TableBuilder } from "./tables.js";
+import { encodeTile, midpoint, type TileContent } from "./tile.js";
+import { byKind, KINDS, tileName, type Counts, type IndexFile, type TileEntry } from "../format.js";
 import { RoadIndex } from "../loader/road-index.js";
 
 // Baking: the network laid out, cut into the tile pyramid's levels, and written as `index.json` and one GPU-ready file
 // per tile. Pure computation on plain data: it runs wherever the app does, in Node for the cache or in a browser.
-
-/** What `index.json` holds: the pyramid, its tiles, the tables every tile shares, and the most any tile holds. */
-export interface IndexFile extends Tables {
-  format: typeof INDEX_FORMAT;
-  grid: Grid;
-  tiles: TileEntry[];
-  most: TileSummary["counts"];
-}
-
-/**
- * A tile: its level and cell, its geometry's extent in x and z, the range of its absolute heights (null where none),
- * whether anything follows the terrain, its geometric error and its file's size, 0 for a tile with nothing of its own
- * above tiles that do.
- */
-export type TileEntry = [
-  level: number,
-  x: number,
-  z: number,
-  minX: number,
-  minZ: number,
-  maxX: number,
-  maxZ: number,
-  low: number | null,
-  high: number | null,
-  follows: 0 | 1,
-  error: number,
-  bytes: number,
-];
-
-export const INDEX_FORMAT = 1;
-
-export const tileName = (level: number, x: number, z: number): string => `tile-${level}-${x}-${z}.bin`;
 
 /**
  * Bake `network` here and now, without a cache: for tools, tests and editors. Apps load baked networks with
@@ -98,11 +67,11 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
 
   const outputs: Record<string, Uint8Array> = {};
   const entries = new Map<string, TileEntry>();
-  const most: TileSummary["counts"] = { segments: 0, ways: 0, sections: 0, junctions: 0, gores: 0, spans: 0 };
+  const most: Counts = byKind(() => 0);
   for (const [name, content] of contents) {
     const summary = encodeTile(content, tables);
     outputs[name] = summary.bytes;
-    for (const key of Object.keys(most) as (keyof typeof most)[]) most[key] = Math.max(most[key], summary.counts[key]);
+    for (const kind of KINDS) most[kind] = Math.max(most[kind], summary.counts[kind]);
     const { level, x, z } = content;
     entries.set(name, [
       level,
@@ -127,10 +96,14 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
       parent[4] = Math.min(parent[4], entry[4]);
       parent[5] = Math.max(parent[5], entry[5]);
       parent[6] = Math.max(parent[6], entry[6]);
+      // Its heights too: culling a parent culls its children.
+      if (entry[7] !== null) parent[7] = Math.min(parent[7] ?? Infinity, entry[7]);
+      if (entry[8] !== null) parent[8] = Math.max(parent[8] ?? -Infinity, entry[8]);
+      if (entry[9] === 1) parent[9] = 1;
       entries.set(name, parent);
     }
   }
-  const index: IndexFile = { format: INDEX_FORMAT, grid, tiles: [...entries.values()], ...tables.tables, most };
+  const index: IndexFile = { grid, tiles: [...entries.values()], ...tables.tables, most };
   outputs["index.json"] = new TextEncoder().encode(JSON.stringify(index));
   return outputs;
 }

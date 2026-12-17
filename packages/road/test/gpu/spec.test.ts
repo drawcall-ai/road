@@ -1,15 +1,18 @@
 import { afterAll, expect, it } from "vitest";
 import { cos, float, Fn, If, instanceIndex, sin, storage, uint, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type Node } from "three/webgpu";
-import { align, type Terrain } from "../../src/index.js";
-import { bake, type IndexFile } from "../../src/bake/index.js";
+import { Alignment, type Terrain } from "../../src/index.js";
+import { finestWays } from "../../src/align.js";
+import { SEGMENT } from "../../src/format.js";
+import { bake } from "../../src/bake/index.js";
+import type { IndexFile } from "../../src/format.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import { Buffers, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { TileStore } from "../../src/gpu/tiles.js";
 import { planesPass } from "../../src/gpu/prepare.js";
 import { segmentOf, wayOf } from "../../src/gpu/records.js";
-import { drop, frameAt, kindAt, raiseOf, surface } from "../../src/gpu/spec.js";
+import { drop, frameAt, kindAt, raiseOf, surface } from "../../src/gpu/alignment.js";
 import { ground, town } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
 
@@ -53,7 +56,7 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
   const residents = leaves.map(({ name, origin, box }) => {
     const resident = tiles.add(outputs[name] ?? new Uint8Array(), origin, box);
     if (!resident) throw new Error("a tile did not fit");
-    tiles.draw(resident, true, [camera[0], camera[2]]);
+    tiles.show(resident, true, [camera[0], camera[2]]);
     return { resident, origin };
   });
   tiles.commit();
@@ -84,25 +87,26 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
       const segment = segmentOf(reads, slot);
       const way = wayOf(reads, segment.way, segment.tile);
       const frame = frameAt(segment, u);
-      const ground = surface(reads, segment, way, frame, u, offset);
+      const spot = surface(reads, segment, way, frame, u, offset);
       const raise = raiseOf(kindAt(reads, way.section, frame.s, offset)).mul(drop(way, frame.s));
-      results.element(instanceIndex).assign(vec4(ground.at.x, ground.height.add(raise), ground.at.y, frame.s));
+      results.element(instanceIndex).assign(vec4(spot.at.x, spot.height.add(raise), spot.at.y, frame.s));
     });
   })().computeKernel([64]);
   await gpu.renderer.computeAsync(evaluate, total);
   const values = new Float32Array(await gpu.renderer.getArrayBufferAsync(out));
 
-  const alignments = [...align(network).values()];
+  const finest = finestWays(network);
   const records = buffers.segments.attribute.array;
   let blended = 0;
   for (const [i, { slot, origin }] of slots.entries()) {
-    const at = slot * 24;
-    const [p0x, p0z] = [(records[at] ?? 0) + origin[0], (records[at + 1] ?? 0) + origin[1]];
-    const [s0, length] = [records[at + 8] ?? 0, records[at + 9] ?? 0];
-    const alignment = alignments.find((a) =>
-      a.segments.some((segment) => Math.abs(segment.s0 - s0) < 1e-3 && Math.abs(segment.bezier[0] - p0x) < 1e-2 && Math.abs(segment.bezier[1] - p0z) < 1e-2),
+    const at = slot * SEGMENT.size * 4;
+    const [p0x, p0z] = [(records[at + SEGMENT.p01 * 4] ?? 0) + origin[0], (records[at + SEGMENT.p01 * 4 + 1] ?? 0) + origin[1]];
+    const [s0, length] = [records[at + SEGMENT.span * 4] ?? 0, records[at + SEGMENT.span * 4 + 1] ?? 0];
+    const found = finest.find(({ segments }) =>
+      segments.some((segment) => Math.abs(segment.s0 - s0) < 1e-3 && Math.abs(segment.bezier[0] - p0x) < 1e-2 && Math.abs(segment.bezier[1] - p0z) < 1e-2),
     );
-    if (!alignment) throw new Error(`no alignment has the segment at station ${s0}`);
+    if (!found) throw new Error(`no way has the segment at station ${s0}`);
+    const alignment = new Alignment(found.way, found.segments);
     SAMPLES.forEach(([u, offset], k) => {
       const station = s0 + length * u;
       const cpu = alignment.sample(station, offset, terrain).position;
@@ -111,7 +115,7 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
       expect(Math.abs(s - station)).toBeLessThan(1e-3);
       expect(Math.hypot(x - cpu.x, z - cpu.z)).toBeLessThan(0.01);
       expect(Math.abs(y - cpu.y)).toBeLessThan(0.01);
-      blended += Number(alignment.way.end.junction !== null && station > alignment.way.curve.length - 40);
+      blended += Number(found.way.end.junction !== null && station > found.way.curve.length - 40);
     });
   }
   expect(blended).toBeGreaterThan(20);

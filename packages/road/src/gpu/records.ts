@@ -1,7 +1,7 @@
 import { float, select, smoothstep, uint } from "three/tsl";
 import type { Node, StorageBufferNode, UniformNode } from "three/webgpu";
 import type { Terrain } from "../terrain.js";
-import { JUNCTION, SECTION, SEGMENT, WAY, sectionParts } from "../layout.js";
+import { JUNCTION, SECTION, SEGMENT, WAY, sectionParts } from "../format.js";
 
 // The records of layout.ts as the shaders read them from the pools: a segment, its tile, way and section, a junction.
 // Positions come out relative to the camera, through each tile's origin as the tile table holds it for this frame.
@@ -17,7 +17,7 @@ export interface Reads {
   sections: StorageBufferNode<"vec4">;
   junctions: StorageBufferNode<"vec4">;
   gores: StorageBufferNode<"vec4">;
-  /** Per tile slot: origin relative to the camera, drawn; then bases of segments, ways, sections and junctions. */
+  /** Per tile slot: origin relative to the camera, shown; then bases of segments, ways, sections and junctions. */
   tiles: StorageBufferNode<"vec4">;
   styles: StorageBufferNode<"vec4">;
   outlines: StorageBufferNode<"vec4">;
@@ -31,11 +31,11 @@ export const TILE_STRIDE = 2;
 /** Terrain height under `point`, a position relative to the camera. */
 export const ground = (reads: Reads, point: V2): F => reads.terrain.heightNode(reads.camera.x.add(point.x), reads.camera.z.add(point.y));
 
-/** A tile's origin relative to the camera, whether it draws, and its bases in the pools (records; sections in vec4s). */
+/** A tile's origin relative to the camera, whether it is shown this frame, and its bases in the pools (records; sections in vec4s). */
 export function tileOf(reads: Reads, slot: U) {
   const head = reads.tiles.element(slot.mul(TILE_STRIDE)).toVar();
   const bases = reads.tiles.element(slot.mul(TILE_STRIDE).add(1)).toVar();
-  return { origin: head.xy, drawn: head.z, segments: uint(bases.x), ways: uint(bases.y), sections: uint(bases.z), junctions: uint(bases.w) };
+  return { origin: head.xy, shown: head.z, segments: uint(bases.x), ways: uint(bases.y), sections: uint(bases.z), junctions: uint(bases.w) };
 }
 
 export type Tile = ReturnType<typeof tileOf>;
@@ -49,11 +49,9 @@ export function segmentOf(reads: Reads, slot: U) {
   const height = at(SEGMENT.height);
   const weight = at(SEGMENT.weight);
   const cant = at(SEGMENT.cant);
-  const tileSlot = uint(weight.w).toVar();
-  const tile = tileOf(reads, tileSlot);
+  const tile = tileOf(reads, uint(weight.w));
   const o = tile.origin;
   return {
-    tileSlot,
     tile,
     points: [p01.xy.add(o), p01.zw.add(o), p23.xy.add(o), p23.zw.add(o)] as const,
     s0: span.x,

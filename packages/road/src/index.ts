@@ -2,8 +2,8 @@ export type { Extrusion, Junction, Marking, MarkingLine, Point, Repeat, RoadNetw
 export { markings } from "./network/markings.js";
 export { motorway, ramp, street, track, type MotorwayOptions, type RampOptions, type StreetOptions, type TrackOptions } from "./network/presets.js";
 export { CachedRoadLoader, type RoadRequest, type RoadSource } from "./loader/index.js";
-export { RoadIndex } from "./loader/road-index.js";
-export { bakeRoads, type IndexFile, type TileEntry } from "./bake/index.js";
+export type { RoadIndex } from "./loader/road-index.js";
+export { bakeRoads } from "./bake/index.js";
 export { Roads, type RoadsOptions } from "./roads.js";
 export { RoadRepeat, type RepeatCluster, type RoadRepeatEventMap } from "./repeats.js";
 export type { SurfaceNodes } from "./gpu/surface.js";

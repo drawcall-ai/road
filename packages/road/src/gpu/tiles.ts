@@ -1,4 +1,4 @@
-import { FORMAT, GORE, HEADER, headerSize, JUNCTION, MAGIC, NO_TILE, SEGMENT, SPAN } from "../layout.js";
+import { byKind, GORE, HEADER, headerSize, JUNCTION, KINDS, NO_TILE, SEGMENT, SPAN, type Kind } from "../format.js";
 import { Vector3, type Box3 } from "three/webgpu";
 import type { RoadRepeat } from "../repeats.js";
 import { MAX_TILES, type Buffers } from "./buffers.js";
@@ -8,9 +8,6 @@ import { TILE_STRIDE } from "./records.js";
 
 // Tiles on the GPU: each holds a slot of the tile table and a range of every pool, copied from its file region by
 // region, and in a leaf a block of each repeat's instances. What arrives queues the work its passes do once.
-
-const KINDS = ["segments", "ways", "sections", "junctions", "gores", "spans"] as const;
-type Kind = (typeof KINDS)[number];
 
 /** A tile on the GPU. */
 export interface Resident {
@@ -54,48 +51,30 @@ export class TileStore {
     // Regions are read as f32 in place, which needs 4-byte alignment.
     const bytes = file.byteOffset % 4 === 0 ? file : file.slice();
     const words = new Uint32Array(bytes.buffer, bytes.byteOffset, HEADER.words);
-    if (words[HEADER.magic] !== MAGIC || words[HEADER.version] !== FORMAT) throw new Error("Roads: a tile is not in this version's format: bake it again");
     const repeats = words[HEADER.repeats] ?? 0;
     if (repeats !== this.repeats.length) throw new Error("Roads: a tile names other repeats than its index");
     const totals = Array.from(new Uint32Array(bytes.buffer, bytes.byteOffset + HEADER.words * 4, repeats));
-    const counts: Record<Kind, number> = {
-      segments: words[HEADER.segments] ?? 0,
-      ways: words[HEADER.ways] ?? 0,
-      sections: words[HEADER.sections] ?? 0,
-      junctions: words[HEADER.junctions] ?? 0,
-      gores: words[HEADER.gores] ?? 0,
-      spans: words[HEADER.spans] ?? 0,
-    };
+    const counts = byKind((kind) => words[HEADER[kind]] ?? 0);
     const slot = this.freeSlots.pop();
     if (slot === undefined) return null;
-    const ranges: Partial<Record<Kind, readonly [number, number]>> = {};
-    const blocks: (number | null)[] = [];
-    const undo = () => {
+    const starts = byKind((kind) => this.pool(kind).take(counts[kind]));
+    const blocks = totals.map((total, r) => (total > 0 ? (this.freeBlocks[r]?.pop() ?? null) : null));
+    const placesAll = totals.every((total, r) => total === 0 || blocks[r] !== null);
+    if (!placesAll || KINDS.some((kind) => starts[kind] === null)) {
       for (const kind of KINDS) {
-        const range = ranges[kind];
-        if (range) this.pool(kind).give(...range);
+        const start = starts[kind];
+        if (start !== null) this.pool(kind).give(start, counts[kind]);
       }
       blocks.forEach((block, r) => block !== null && this.freeBlocks[r]?.push(block));
       this.freeSlots.push(slot);
       return null;
-    };
-    for (const kind of KINDS) {
-      const start = this.pool(kind).take(counts[kind]);
-      if (start === null) return undo();
-      ranges[kind] = [start, counts[kind]];
     }
-    for (const [r, total] of totals.entries()) {
-      if (total === 0) {
-        blocks.push(null);
-        continue;
-      }
+    totals.forEach((total, r) => {
       const repeat = this.repeats[r];
       if (repeat && total > repeat.blockSize) throw new Error(`Roads: a tile places ${total} ${repeat.name} instances, more than its index allows`);
-      const block = this.freeBlocks[r]?.pop();
-      if (block === undefined) return undo();
-      blocks.push(block);
-    }
-    const resident: Resident = { slot, origin, ranges: ranges as Record<Kind, readonly [number, number]>, blocks, instances: totals, box };
+    });
+    const ranges = byKind((kind): readonly [number, number] => [starts[kind] ?? 0, counts[kind]]);
+    const resident: Resident = { slot, origin, ranges, blocks, instances: totals, box };
     let offset = bytes.byteOffset + headerSize(repeats) * 16;
     for (const kind of KINDS) {
       const [start, records] = resident.ranges[kind];
@@ -163,13 +142,13 @@ export class TileStore {
     this.placements.push(work);
   }
 
-  /** Mark whether `resident` draws, and where its origin lies from the camera at `camera` (x, z). */
-  draw(resident: Resident, drawn: boolean, camera: readonly [number, number]): void {
+  /** Mark whether `resident` is shown this frame, and where its origin lies from the camera at `camera` (x, z). */
+  show(resident: Resident, shown: boolean, camera: readonly [number, number]): void {
     const at = resident.slot * TILE_STRIDE * 4;
     const tile = this.buffers.tiles.array;
     tile[at] = resident.origin[0] - camera[0];
     tile[at + 1] = resident.origin[1] - camera[1];
-    tile[at + 2] = drawn ? 1 : 0;
+    tile[at + 2] = shown ? 1 : 0;
   }
 
   /** Upload the tile table as it now is. */
