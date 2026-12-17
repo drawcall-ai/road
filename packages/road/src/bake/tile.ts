@@ -2,7 +2,7 @@ import { bezierPoint } from "../alignment/bezier.js";
 import { runOf, thresholdOf } from "../alignment/places.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
-import { bedOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
+import { bedOf, leftOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import {
   GORE,
   HEADER,
@@ -103,7 +103,7 @@ export function encodeTile(content: TileContent, tables: TableBuilder): TileSumm
     segmentData.push(segment.s0, segment.length, index, segment.mask);
     segmentData.push(...segment.height, segment.taper ? 1 : 0);
     segmentData.push(...segment.weight, 0);
-    segmentData.push(...segment.cant, 0);
+    segmentData.push(...segment.cant, leftOf(way));
     const pad = widthOf(way) / 2 + FLANK_REACH;
     for (let i = 0; i < 8; i += 2) grow(b[i] ?? 0, b[i + 1] ?? 0, pad);
     segment.weight.forEach((w, i) => {

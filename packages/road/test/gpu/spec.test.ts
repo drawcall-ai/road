@@ -85,7 +85,9 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
     const alignment = new Alignment(found.way, found.segments);
     SAMPLES.forEach(([u, offset], k) => {
       const station = s0 + length * u;
-      const { position: cpu, normal } = alignment.sample(station, offset, terrain);
+      // The CPU samples the same segment, a millimetre inside its ends, where the f32 stations of its record may round
+      // across them: a grade break at a joint, as where a cant starts to lift a way, turns the normals either side.
+      const { position: cpu, normal } = alignment.sample(Math.min(Math.max(station, s0 + 1e-3), s0 + length - 1e-3), offset, terrain);
       const base = (i * SAMPLES.length + k) * 2 * 4;
       const [x, y, z, s] = [(values[base] ?? 0) + camera[0], values[base + 1] ?? 0, (values[base + 2] ?? 0) + camera[2], values[base + 3] ?? 0];
       expect(Math.abs(s - station)).toBeLessThan(1e-3);

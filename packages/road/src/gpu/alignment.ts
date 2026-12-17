@@ -1,4 +1,4 @@
-import { float, If, Loop, mix, normalize, select, smoothstep, uint, vec3 } from "three/tsl";
+import { float, If, Loop, max, mix, normalize, select, smoothstep, uint, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { CLEARANCE } from "../terrain.js";
 import { BED } from "../format.js";
@@ -56,11 +56,14 @@ export function frameAt(segment: SegmentRecord, u: F) {
 type Frame = ReturnType<typeof frameAt>;
 
 /** The height of the way's own profile at the curve, at `u`: the terrain, the absolute profile, or a blend. */
-function reference(bindings: Bindings, segment: SegmentRecord, u: F): F {
+function reference(bindings: Bindings, segment: SegmentRecord, way: WayRecord, u: F): F {
   const { point } = bezier(segment.points, u);
-  const terrain = ground(bindings, point).add(CLEARANCE);
+  const terrain = ground(bindings, point).add(CLEARANCE).add(liftNode(lagrange(segment.cant, u), segment.left, way.width));
   return mix(terrain, lagrange(segment.height, u), lagrange(segment.weight, u));
 }
+
+/** How far a way that follows the terrain rises where it is canted, as `liftOf`. */
+const liftNode = (cant: F, left: F, width: F): F => max(cant.mul(left), cant.negate().mul(width.sub(left))).max(0);
 
 /** How much the junction at `end` counts at `distance` from that end, as `endWeight`. */
 const endWeight = (end: End, distance: F): F =>
@@ -72,12 +75,12 @@ export function sample(bindings: Bindings, segment: SegmentRecord, way: WayRecor
   const step = float(1).div(segment.length);
   const before = u.sub(step).max(0);
   const after = u.add(step).min(1);
-  const grade = reference(bindings, segment, after)
-    .sub(reference(bindings, segment, before))
+  const grade = reference(bindings, segment, way, after)
+    .sub(reference(bindings, segment, way, before))
     .div(after.sub(before).mul(segment.length));
   const cant = lagrange(segment.cant, u);
   const at = point.add(right.mul(offset)).toVar();
-  const own = reference(bindings, segment, u).add(cant.mul(offset));
+  const own = reference(bindings, segment, way, u).add(cant.mul(offset));
   const wStart = endWeight(way.start, s).toVar();
   const wEnd = endWeight(way.end, way.length.sub(s)).toVar();
   const height = own.toVar();

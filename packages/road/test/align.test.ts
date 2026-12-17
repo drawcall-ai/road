@@ -306,3 +306,22 @@ it("throws for a control on a junction other than an intersection", () => {
   turnout.junctions = turnout.junctions.map((junction) => (junction.id === "switch" ? { ...junction, crossings: true } : junction));
   expect(() => align(turnout)).toThrow(/switch: only an intersection or roundabout takes crossings/);
 });
+
+it("lifts a canted way that follows the ground, so that its low edge keeps its clearance above the ground at its curve", () => {
+  const ways = align(town());
+  let canted = 0;
+  for (const id of ["ramp", "in", "out"]) {
+    const way = ways.get(id);
+    if (!way) throw new Error(`no way ${id}`);
+    const [first, last] = way.drawn;
+    // Away from the junctions, whose planes the ends blend to.
+    for (let s = first + 150; s < last - 150; s += 5) {
+      const edges = way.boundaries(s);
+      const [left, right] = [way.sample(s, Math.min(...edges), terrain), way.sample(s, Math.max(...edges), terrain)];
+      const { x, z } = way.sample(s, 0, terrain).position;
+      for (const { position } of [left, right]) expect(position.y).toBeGreaterThan(ground(x, z) + 0.15 - 1e-3);
+      canted += Number(Math.abs(left.position.y - right.position.y) > 0.1);
+    }
+  }
+  expect(canted).toBeGreaterThan(10);
+});

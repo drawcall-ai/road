@@ -113,7 +113,7 @@ export const SEGMENT = {
   height: 3,
   /** weight of the height against the terrain at u = 0, 0.5, 1; the tile slot that holds it, stamped on loading */
   weight: 4,
-  /** cant at u = 0, 0.5, 1 */
+  /** cant at u = 0, 0.5, 1; how far the way's left edge lies from its curve, every strip at full width */
   cant: 5,
 } as const;
 

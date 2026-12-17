@@ -62,6 +62,7 @@ export function segmentOf(bindings: Bindings, slot: U) {
     taper: height.w,
     weight: weight.xyz,
     cant: cant.xyz,
+    left: cant.w,
   };
 }
 
