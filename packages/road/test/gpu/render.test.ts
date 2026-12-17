@@ -2,7 +2,7 @@ import { afterAll, expect, it, vi } from "vitest";
 import { AmbientLight, DirectionalLight, LoadingManager, PerspectiveCamera, Scene } from "three/webgpu";
 import { bakeRoads, Roads } from "../../src/index.js";
 import { terrain, town } from "../fixtures/town.js";
-import { headless } from "./renderer.js";
+import { drawnPixels, headless } from "./renderer.js";
 
 const [width, height] = [640, 400];
 const gpu = await headless(width, height);
@@ -33,19 +33,7 @@ it("draws roads once the tiles its view needs have arrived", async () => {
   for (const [at, target] of views) {
     camera.position.set(...at);
     camera.lookAt(...target);
-    // Render until a frame starts and ends no item: the first frame learns the renderer, the next ones load.
-    const frame = async () => {
-      gpu.renderer.render(scene, camera);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    };
-    await frame();
-    await frame();
-    while (loading) await frame();
-    await frame();
-    const pixels = await gpu.canvas.readPixels();
-    let road = 0;
-    for (let i = 0; i < pixels.length; i += 4) if ((pixels[i + 3] ?? 0) > 0) road++;
-    expect(road).toBeGreaterThan(1000);
+    expect(await drawnPixels(gpu, scene, camera, () => loading)).toBeGreaterThan(1000);
   }
   expect(roads.error).toBeUndefined();
   // The leaves its views streamed placed lamps, counted live on the GPU as a Lod reads them.
@@ -107,20 +95,7 @@ it("draws in a shadow map what the camera's view drew, leaving the view's draws 
   const scene = new Scene().add(new AmbientLight(0xffffff, 1.2), sun, roads);
   camera.position.set(30, 45, -60);
   camera.lookAt(0, 0, 0);
-  const frame = async () => {
-    gpu.renderer.render(scene, camera);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  };
-  const drawn = async () => {
-    await frame();
-    await frame();
-    while (loading) await frame();
-    await frame();
-    const pixels = await gpu.canvas.readPixels();
-    let road = 0;
-    for (let i = 0; i < pixels.length; i += 4) if ((pixels[i + 3] ?? 0) > 0) road++;
-    return road;
-  };
+  const drawn = () => drawnPixels(gpu, scene, camera, () => loading);
   const without = await drawn();
   sun.castShadow = true;
   gpu.renderer.shadowMap.enabled = true;
@@ -148,20 +123,9 @@ it("draws no more of the screen at a lower quality, only less detail", async () 
   // From afar, where ways draw as ribbons at least a pixel or two wide.
   camera.position.set(-3000, 3000, 4000);
   camera.lookAt(0, 0, 0);
-  const covered = async (quality: number) => {
+  const covered = (quality: number) => {
     Roads.quality = quality;
-    const frame = async () => {
-      gpu.renderer.render(scene, camera);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    };
-    await frame();
-    await frame();
-    while (loading) await frame();
-    await frame();
-    const pixels = await gpu.canvas.readPixels();
-    let road = 0;
-    for (let i = 0; i < pixels.length; i += 4) if ((pixels[i + 3] ?? 0) > 0) road++;
-    return road;
+    return drawnPixels(gpu, scene, camera, () => loading);
   };
   try {
     const full = await covered(1);
@@ -171,4 +135,34 @@ it("draws no more of the screen at a lower quality, only less detail", async () 
     Roads.quality = 1;
     roads.dispose();
   }
+});
+
+it("stops on a device offering only WebGPU's compatibility mode, reporting why outside the render", async () => {
+  const manager = new LoadingManager();
+  const reported: string[] = [];
+  manager.onError = (name) => reported.push(name);
+  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  const scene = new Scene().add(roads);
+  const backend: unknown = gpu.renderer.backend;
+  const thrown: unknown[] = [];
+  const queued = vi.spyOn(globalThis, "queueMicrotask").mockImplementation((task) => {
+    try {
+      task();
+    } catch (error) {
+      thrown.push(error);
+    }
+  });
+  // As three's backend says on such a device.
+  Reflect.set(Object(backend), "compatibilityMode", true);
+  try {
+    gpu.renderer.render(scene, camera);
+  } finally {
+    Reflect.set(Object(backend), "compatibilityMode", false);
+    queued.mockRestore();
+  }
+  expect(roads.error?.message).toMatch(/compatibility mode/);
+  expect(thrown).toEqual([roads.error]);
+  expect(reported).toHaveLength(1);
+  expect([...roads.repeats.values()].every((repeat) => !repeat.visible)).toBe(true);
+  roads.dispose();
 });

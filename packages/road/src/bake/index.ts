@@ -2,7 +2,7 @@ import type { RoadNetwork } from "../network/types.js";
 import { layNetwork } from "../layout/network.js";
 import type { LaidJunction, LaidWay } from "../layout/laid.js";
 import { segmentsOf } from "../alignment/segments.js";
-import { cuts, detailOf, errorOf, gridOf, keeps, leafCuts, tileSize } from "./pyramid.js";
+import { cuts, detailOf, geometricErrorOf, gridOf, keeps, leafCuts, tileSize } from "./pyramid.js";
 import { TableBuilder } from "./tables.js";
 import { encodeTile, midpoint, type TileContent } from "./tile.js";
 import { byRegion, REGIONS, tileName, type Counts, type IndexFile, type TileRow, TILE_ROW, MAX_WAY_LENGTH } from "../format.js";
@@ -88,7 +88,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
       summary.heights?.[0] ?? null,
       summary.heights?.[1] ?? null,
       summary.follows ? 1 : 0,
-      errorOf(grid, level),
+      geometricErrorOf(grid, level),
       summary.bytes.byteLength,
     ]);
   }
@@ -98,7 +98,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
     while (level > 0) {
       [level, x, z] = [level - 1, x >> 1, z >> 1];
       const name = tileName(level, x, z);
-      const parent = entries.get(name) ?? [level, x, z, Infinity, Infinity, -Infinity, -Infinity, null, null, 0, errorOf(grid, level), 0];
+      const parent = entries.get(name) ?? [level, x, z, Infinity, Infinity, -Infinity, -Infinity, null, null, 0, geometricErrorOf(grid, level), 0];
       parent[TILE_ROW.minX] = Math.min(parent[TILE_ROW.minX], entry[TILE_ROW.minX]);
       parent[TILE_ROW.minZ] = Math.min(parent[TILE_ROW.minZ], entry[TILE_ROW.minZ]);
       parent[TILE_ROW.maxX] = Math.max(parent[TILE_ROW.maxX], entry[TILE_ROW.maxX]);
@@ -113,7 +113,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
   }
   // A network with nothing in it still has a root, which draws nothing.
   const root = tileName(0, 0, 0);
-  if (!entries.has(root)) entries.set(root, [0, 0, 0, grid.x, grid.z, grid.x + grid.size, grid.z + grid.size, null, null, 0, errorOf(grid, 0), 0]);
+  if (!entries.has(root)) entries.set(root, [0, 0, 0, grid.x, grid.z, grid.x + grid.size, grid.z + grid.size, null, null, 0, geometricErrorOf(grid, 0), 0]);
   const largest = {
     strips: laid.ways.reduce((most, way) => Math.max(most, way.strips.length), 0),
     extrusions: laid.ways.reduce((most, way) => Math.max(most, way.section.extrusions?.length ?? 0), 0),

@@ -70,12 +70,12 @@ export type TileRow = [
   low: number | null,
   high: number | null,
   follows: 0 | 1,
-  error: number,
+  geometricError: number,
   bytes: number,
 ];
 
 /** Where each field of a `TileRow` sits. */
-export const TILE_ROW = { minX: 3, minZ: 4, maxX: 5, maxZ: 6, low: 7, high: 8, follows: 9, error: 10, bytes: 11 } as const;
+export const TILE_ROW = { minX: 3, minZ: 4, maxX: 5, maxZ: 6, low: 7, high: 8, follows: 9, geometricError: 10, bytes: 11 } as const;
 
 export const tileName = (level: number, x: number, z: number): string => `tile-${level}-${x}-${z}.bin`;
 

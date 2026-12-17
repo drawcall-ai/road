@@ -11,7 +11,7 @@ export interface TileNode {
   box: Box3;
   /** Its origin, which its records are relative to. */
   origin: readonly [number, number];
-  error: number;
+  geometricError: number;
   children: TileNode[];
   /**
    * Empty: nothing of its own to load, above tiles that have. Crowded: arrived, with no room beside the tiles the views
@@ -35,14 +35,14 @@ export interface TileNode {
 export function tileTree(file: IndexFile): TileNode {
   const { grid } = file;
   const nodes = new Map<string, TileNode>();
-  for (const [level, x, z, minX, minZ, maxX, maxZ, low, high, follows, error, bytes] of file.tiles) {
+  for (const [level, x, z, minX, minZ, maxX, maxZ, low, high, follows, geometricError, bytes] of file.tiles) {
     const size = grid.size / 2 ** level;
     nodes.set(tileName(level, x, z), {
       name: tileName(level, x, z),
       level,
       box: new Box3(new Vector3(minX, 0, minZ), new Vector3(maxX, 0, maxZ)),
       origin: [grid.x + (x + 0.5) * size, grid.z + (z + 0.5) * size],
-      error,
+      geometricError,
       children: [],
       state: bytes > 0 ? "absent" : "empty",
       bytes: null,

@@ -161,7 +161,7 @@ it("draws the ready children of a tile with nothing of its own while one of them
   const size = index.grid.size;
   const at = view([index.grid.x + size / 2, index.grid.z + size / 2], size);
   // Fine enough to want the root's children, not theirs.
-  at.pixels = 2 / root.error;
+  at.pixels = 2 / root.geometricError;
   const refinement = await settle(root, loads, at, 0);
   expect(refinement.draw.map((node) => node.name).sort()).toEqual(others.map((node) => node.name).sort());
 });

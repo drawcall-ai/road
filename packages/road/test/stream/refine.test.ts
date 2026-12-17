@@ -18,7 +18,7 @@ it("wants the tiles a moving camera heads for before it gets there", () => {
   const eye = new Vector3(grid.x - 10000, 0, centre.z);
   const distance = new Box3().setFromCenterAndSize(centre, new Vector3(grid.size, 1e4, grid.size)).distanceToPoint(eye);
   const everything = new Frustum().setFromProjectionMatrix(new Matrix4().makeOrthographic(-1e6, 1e6, 1e6, -1e6, -1e6, 1e6));
-  const view = (ahead: Vector3) => ({ eye, ahead, frustum: everything, pixels: (0.5 * distance) / root.error, ortho: false });
+  const view = (ahead: Vector3) => ({ eye, ahead, frustum: everything, pixels: (0.5 * distance) / root.geometricError, ortho: false });
   expect(refine(root, view(eye), flatTerrain, 0).want).toEqual([]);
   const wanted = refine(root, view(centre), flatTerrain, 1).want;
   expect(wanted.length).toBeGreaterThan(0);

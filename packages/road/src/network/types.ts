@@ -39,9 +39,9 @@ export interface Junction {
   /** The curve radius a ramp's or turnout's branch leaves or joins with, 250 m or 190 m by default. */
   branchRadius?: number;
   /**
-   * Markings where the ways enter an intersection or roundabout: `signals` gives every lane a stop line and an arrow,
-   * `priority` gives yield teeth to every way narrower than the widest, `none` gives nothing. A roundabout's entries
-   * always yield. By default `priority` where three or more ways meet and differ in width, else `none`.
+   * Markings where the ways enter an intersection: `signals` gives every lane a stop line and an arrow, `priority`
+   * gives yield teeth to every way narrower than the widest, `none` gives nothing. By default `priority` where three or
+   * more ways meet and differ in width, else `none`. A roundabout's entries always yield; other kinds take none.
    */
   control?: "signals" | "priority" | "none";
   /** Zebra crossings across every way entering an intersection or roundabout. */
@@ -135,7 +135,8 @@ export interface MarkingLine {
 /**
  * A 2D outline swept along a way: a rail head, a barrier beam, a kerb. Points are `[across, up]` in metres from where
  * it sits on the way's surface, below any raise of sidewalks and islands, across to the right. Consecutive points form
- * the faces, at most six of them, each facing to the left of the direction it runs in.
+ * the faces, at most six of them, each facing to the left of the direction it runs in. Where a way enters a plate or
+ * ring, it lowers to the road with raised strips, as kerbs do, over the last 2 m.
  */
 export interface Extrusion {
   outline: readonly OutlinePoint[];

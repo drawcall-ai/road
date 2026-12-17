@@ -31,7 +31,7 @@ function town(junctions: Junction[], ways: Way[]): void {
         at: [i * BLOCK, j * BLOCK],
         kind: centre ? "roundabout" : "intersection",
         radius: centre ? 20 : undefined,
-        control: arterial && (i === 0 ? Math.abs(j) : Math.abs(i)) % 2 === 0 ? "signals" : undefined,
+        control: !centre && arterial && (i === 0 ? Math.abs(j) : Math.abs(i)) % 2 === 0 ? "signals" : undefined,
         crossings: near,
       });
     }

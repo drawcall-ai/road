@@ -36,7 +36,7 @@ export function gridOf({ ways, junctions }: LaidNetwork): Grid {
 export const tileSize = (grid: Grid, level: number): number => grid.size / 2 ** level;
 
 /** Level `level`'s geometric error: 0 at the leaves, which leave nothing out. */
-export const errorOf = (grid: Grid, level: number): number => (level >= grid.leaves ? 0 : tileSize(grid, level) / ERROR_SCALE);
+export const geometricErrorOf = (grid: Grid, level: number): number => (level >= grid.leaves ? 0 : tileSize(grid, level) / ERROR_SCALE);
 
 /** How finely level `level` cuts ways: to a centimetre at the leaves, coarser with the tile size above. */
 export function detailOf(grid: Grid, level: number): Detail {
@@ -59,7 +59,7 @@ export const minPixels = (way: LaidWay): number =>
 export const pixelsFor = (width: number, railway: boolean): number => (railway ? 0.8 : width >= 20 ? 0.6 : width >= 9 ? 1 : 1.5);
 
 /** Whether level `level` keeps `way`: it does where the way could still draw at the distances the level draws from. */
-export const keeps = (grid: Grid, level: number, way: LaidWay): boolean => widthOf(way) >= minPixels(way) * errorOf(grid, level);
+export const keeps = (grid: Grid, level: number, way: LaidWay): boolean => widthOf(way) >= minPixels(way) * geometricErrorOf(grid, level);
 
 /** The stations where `way`'s curve crosses a grid line of the leaves, each with the line's index, for `cuts`. */
 export function leafCuts(grid: Grid, way: LaidWay): { s: number; line: number }[] {

@@ -10,7 +10,7 @@ import type { View } from "./view.js";
 // so those of them that are ready draw meanwhile.
 
 /** Screen-space error, in pixels, above which a tile gives way to its children. */
-const MAX_ERROR = 1;
+const MAX_SCREEN_ERROR = 1;
 
 interface Refinement {
   draw: TileNode[];
@@ -29,9 +29,9 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
   const draw: TileNode[] = [];
   const wanted: [TileNode, number][] = [];
   let complete = true;
-  const errorFrom = (node: TileNode, at: Vector3) => {
+  const screenError = (node: TileNode, at: Vector3) => {
     const distance = Math.max(node.box.distanceToPoint(at), 1);
-    return (node.error * view.pixels) / (view.ortho ? 1 : distance);
+    return (node.geometricError * view.pixels) / (view.ortho ? 1 : distance);
   };
   const want = (node: TileNode, priority: number) => {
     node.wanted = round;
@@ -47,16 +47,16 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
       if (!settled(node)) complete = false;
       return;
     }
-    const error = errorFrom(node, view.eye);
-    const ahead = errorFrom(node, view.ahead);
-    const deeper = node.children.length > 0 && error > MAX_ERROR;
+    const error = screenError(node, view.eye);
+    const ahead = screenError(node, view.ahead);
+    const deeper = node.children.length > 0 && error > MAX_SCREEN_ERROR;
     const seen = node.children.filter((child) => {
       measure(child, terrain);
       return view.frustum.intersectsBox(child.box);
     });
     // A tile refining, or about to, uses its children too, those still to draw included: no sibling's arrival evicts
     // them. Those of a tile drawing in their place are free to go.
-    if (deeper || ahead > MAX_ERROR)
+    if (deeper || ahead > MAX_SCREEN_ERROR)
       for (const child of seen) {
         child.used = round;
         if (!ready(child)) want(child, Math.max(error, ahead));

@@ -285,3 +285,14 @@ it("throws for roundabouts closer together than their rings reach", () => {
   };
   expect(() => align(network)).toThrow(/way link is too short .* move west and east apart/);
 });
+
+it("throws for a control on a junction other than an intersection", () => {
+  const network: RoadNetwork = {
+    junctions: [
+      { id: "ring", at: [0, 0], kind: "roundabout", control: "signals" },
+      { id: "far", at: [300, 0] },
+    ],
+    ways: [{ from: "ring", to: "far", section: street() }],
+  };
+  expect(() => align(network)).toThrow(/ring: only an intersection takes a control/);
+});

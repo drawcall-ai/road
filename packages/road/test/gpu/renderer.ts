@@ -1,5 +1,5 @@
 import { createCanvas } from "@drawcall/webgpu";
-import { WebGPURenderer } from "three/webgpu";
+import { WebGPURenderer, type Camera, type Scene } from "three/webgpu";
 
 /** A WebGPURenderer on a canvas of @drawcall/webgpu, initialised, its canvas, and how to free both. */
 export async function headless(width = 1, height = 1) {
@@ -16,4 +16,24 @@ export async function headless(width = 1, height = 1) {
       await canvas.dispose();
     },
   };
+}
+
+/**
+ * Render `scene` with `camera` a frame apart until `loading()` stays false, as a complete-frame capture does, and count
+ * the pixels drawn on a canvas cleared transparent.
+ */
+export async function drawnPixels(gpu: Awaited<ReturnType<typeof headless>>, scene: Scene, camera: Camera, loading: () => boolean): Promise<number> {
+  const frame = async () => {
+    gpu.renderer.render(scene, camera);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  };
+  // The first frame learns the renderer, the next ones load.
+  await frame();
+  await frame();
+  while (loading()) await frame();
+  await frame();
+  const pixels = await gpu.canvas.readPixels();
+  let drawn = 0;
+  for (let i = 0; i < pixels.length; i += 4) if ((pixels[i + 3] ?? 0) > 0) drawn++;
+  return drawn;
 }
