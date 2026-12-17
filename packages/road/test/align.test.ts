@@ -209,3 +209,43 @@ it("joins an entry ramp and a left exit to the lane edge they continue, with a g
   expect(leftTip).toBeLessThan(0.01);
   expect(leftMouth).toBeGreaterThan(2);
 });
+
+it("starts and ends a connector that branches at ramps on both its ends on the lane edges it continues", () => {
+  // Off motorway A (eastbound) to its right, onto motorway B (westbound) from its right.
+  const network: RoadNetwork = {
+    junctions: [
+      { id: "a0", at: [-2000, 0] },
+      { id: "exit", at: [0, 0], kind: "ramp" },
+      { id: "a1", at: [3000, 0] },
+      { id: "b0", at: [4000, 1200] },
+      { id: "entry", at: [1000, 1200], kind: "ramp" },
+      { id: "b1", at: [-1000, 1200] },
+    ],
+    ways: [
+      { id: "a-in", from: "a0", to: "exit", section: motorway({ extra: { from: [-300, -240] } }) },
+      { from: "exit", to: "a1", section: motorway({ shoulder: { from: [160, 220] } }) },
+      { from: "b0", to: "entry", section: motorway({ shoulder: { to: [-220, -160] } }) },
+      { id: "b-out", from: "entry", to: "b1", section: motorway({ extra: { to: [260, 320] } }) },
+      {
+        id: "connector",
+        from: "exit",
+        to: "entry",
+        via: [
+          { at: [700, 200], radius: 300 },
+          { at: [1300, 500], radius: 150 },
+          { at: [2200, 1150], radius: 150 },
+        ],
+        section: ramp(),
+      },
+    ],
+  };
+  const ways = align(network);
+  const [connector, from, to] = [ways.get("connector"), ways.get("a-in"), ways.get("b-out")];
+  if (!connector || !from || !to) throw new Error("missing ways");
+  const outer = (way: typeof from, s: number) => way.boundaries(s).at(-3) ?? 0;
+  expect(connector.sample(0, 0, terrain).position.distanceTo(from.sample(from.drawn[1], outer(from, from.drawn[1]), terrain).position)).toBeLessThan(0.05);
+  expect(connector.sample(connector.drawn[1], 0, terrain).position.distanceTo(to.sample(0, outer(to, 0), terrain).position)).toBeLessThan(0.05);
+  const gore = layNetwork(network).junctions.find(({ id }) => id === "exit")?.gore;
+  const [first] = gore?.pairs ?? [];
+  expect(first ? Math.hypot(first[0][0] - first[1][0], first[0][1] - first[1][1]) : NaN).toBeLessThan(0.01);
+});

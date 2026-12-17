@@ -29,8 +29,8 @@ const props: Record<string, () => { object: Object3D; minPixels: number }> = {
 };
 
 /** A Lod drawing each of `roads`' repeats, as a child of the repeat, kept up to date with its clusters. */
-export function drawRepeats(roads: Roads, manager: LoadingManager): Lod[] {
-  return [...roads.repeats.values()].map((repeat) => {
+export function drawRepeats(roads: Roads, manager: LoadingManager): void {
+  for (const repeat of roads.repeats.values()) {
     const make = props[repeat.name];
     if (!make) throw new Error(`props: no object for the repeat ${repeat.name}`);
     const { object, minPixels } = make();
@@ -40,6 +40,5 @@ export function drawRepeats(roads: Roads, manager: LoadingManager): Lod[] {
     lod.clusters = repeat.clusters;
     repeat.addEventListener("clusterschange", () => (lod.clustersNeedUpdate = true));
     repeat.add(lod);
-    return lod;
-  });
+  }
 }

@@ -38,7 +38,9 @@ export function layNetwork(network: RoadNetwork): LaidNetwork {
     splits.set(junction.id, split);
     for (const { way, side, tangent } of tangentsOf(split)) tangents.set(key(way, side), tangent);
   }
-  const branches = new Map([...splits.values()].map((split) => [split.branch.way, split]));
+  // A way may branch at both its ends, as a connector from one motorway to another does.
+  const branches = new Map<number, Split[]>();
+  for (const split of splits.values()) branches.set(split.branch.way, [...(branches.get(split.branch.way) ?? []), split]);
 
   const curves = new Array<PlanCurve | undefined>(network.ways.length);
   const strips = new Array<LaidStrip[] | undefined>(network.ways.length);
@@ -49,17 +51,22 @@ export function layNetwork(network: RoadNetwork): LaidNetwork {
   };
   network.ways.forEach((_, i) => branches.has(i) || layWay(i, endsOf(i).from.at, endsOf(i).to.at));
   const pending = [...branches.keys()];
+  const splitsOf = (i: number) => branches.get(i) ?? fail(`network: no split for way ${i}`);
   while (pending.length > 0) {
-    const ready = pending.findIndex((i) => curves[branches.get(i)?.opposite.way ?? -1] !== undefined);
+    // A branch is laid once every way it branches from is.
+    const ready = pending.findIndex((i) => splitsOf(i).every((split) => curves[split.opposite.way] !== undefined));
     if (ready < 0) throw new Error("network: ramps and turnouts branch off each other in a cycle");
     const i = pending.splice(ready, 1)[0] ?? fail("network: no branch is ready");
-    const split = branches.get(i) ?? fail(`network: no split for way ${i}`);
-    const opposite = split.opposite.way;
-    const section = network.ways[opposite]?.section ?? fail(`network: no way ${opposite}`);
     const laidOut = (i: number) => fail(`network: way ${i} was not laid out before its branch`);
-    const at = branchPoint(split, curves[opposite] ?? laidOut(opposite), strips[opposite] ?? laidOut(opposite), defaultReference(section));
+    const pointAt = (side: Side, junction: Point): Point => {
+      const split = splitsOf(i).find((candidate) => candidate.branch.side === side);
+      if (!split) return junction;
+      const opposite = split.opposite.way;
+      const section = network.ways[opposite]?.section ?? fail(`network: no way ${opposite}`);
+      return branchPoint(split, curves[opposite] ?? laidOut(opposite), strips[opposite] ?? laidOut(opposite), defaultReference(section));
+    };
     const { from, to } = endsOf(i);
-    layWay(i, split.branch.side === "start" ? at : from.at, split.branch.side === "end" ? at : to.at);
+    layWay(i, pointAt("start", from.at), pointAt("end", to.at));
   }
 
   const ways: LaidWay[] = network.ways.map((way, i) => {
