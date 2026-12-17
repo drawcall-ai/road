@@ -29,7 +29,7 @@ export function bakedTown(terrain: Terrain, blocks = REPEAT_BLOCKS) {
   const outputs = bake(network);
   const index: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
   const buffers = new Buffers(index, terrain);
-  const repeats = index.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), blocks, extent));
+  const repeats = index.repeats.map((entry) => new RoadRepeat(entry, blocks));
   const tiles = new TileStore(buffers, repeats);
   const bytes = (node: TileNode) => outputs[node.name] ?? new Uint8Array();
   const leaves: TileNode[] = [];

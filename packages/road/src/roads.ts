@@ -93,7 +93,7 @@ export class Roads extends Object3D {
     this.terrain = options.terrain ?? flatTerrain;
     this.item = new LoadingItem(`Roads ${this.uuid}`, options.manager);
     this.buffers = new Buffers(index.file, this.terrain);
-    const repeats = index.file.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), REPEAT_BLOCKS, extent));
+    const repeats = index.file.repeats.map((entry) => new RoadRepeat(entry, REPEAT_BLOCKS));
     this.repeats = new Map(repeats.map((repeat) => [repeat.name, repeat]));
     this.store = new TileStore(this.buffers, repeats);
     this.root = tileTree(index.file);

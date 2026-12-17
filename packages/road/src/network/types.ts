@@ -154,7 +154,8 @@ export interface Extrusion {
 
 /**
  * Objects every `spacing` metres along a way, at stations `phase + k * spacing` counted from the way's start, so they
- * keep their places whatever draws the way. `Roads.repeats` carries their instances for the app to draw.
+ * keep their places whatever draws the way. `Roads.repeats` carries their instances for the app to draw. `jitter` and
+ * `chance` vary them at random, the same way each time their tiles load: rows of trees, parked cars, scattered bollards.
  */
 export interface Repeat {
   /** Names the instances in `Roads.repeats`; repeats of the same name share them. */
@@ -172,4 +173,15 @@ export interface Repeat {
   upright?: boolean;
   /** sRGB hex for `instanceColor`; white by default. */
   color?: number;
+  /** The first and last station of the places, negative ones counting back from the way's end; the whole way by default. */
+  from?: number;
+  to?: number;
+  /**
+   * Random variation of each instance: up to `along` metres along the way, less than half `spacing`, and `across`
+   * metres across it either way, up to `turn` radians about the up axis either way, and a uniform scale between
+   * `scale[0]` and `scale[1]`.
+   */
+  jitter?: { along?: number; across?: number; turn?: number; scale?: readonly [number, number] };
+  /** The share of places that get an instance, at random, 0 to 1; 1 by default. */
+  chance?: number;
 }

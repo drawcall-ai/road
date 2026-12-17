@@ -72,6 +72,20 @@ for (const repeat of roads.repeats.values()) {
 
 The finest tiles, and with them repeats, gores and extrusions, load within about as many metres of the camera as the canvas is CSS pixels tall, at `Roads.quality` 1 and a 55° field of view, where an 8 m mast spans some 8 pixels: draw objects at that size, as a Lod's coarsest level does, rather than expect them farther out.
 
+Vary a repeat at random with `jitter` and `chance`: rows of trees, a few askew and some missing, or cars parked along a kerb, about half the spaces taken. Each instance draws its variation from its way, its repeat and its place along the way, so it stands in the same spot whenever its tile loads, but changes when the way's id or its section's repeats change. `from` and `to` keep a repeat to stations of a way, such as clear of the crossings at its ends; negative ones count back from its end. Several repeats of one name, such as cars of different `color`, share one set of instances and one Lod:
+
+```ts
+const tree: Repeat = {
+  name: "tree", spacing: 14, boundary: 0.5, extent: 7, from: 35, to: -35,
+  jitter: { along: 2, across: 0.3, turn: Math.PI, scale: [0.75, 1.25] },
+  chance: 0.8,
+};
+const avenue = street({ lanes: 2 });
+const section = { ...avenue, repeats: [...(avenue.repeats ?? []), tree] };
+```
+
+`extent` is the object's radius at scale 1: the clusters grow it by the largest scale, and their `minScale` and `maxScale` tell a Lod how large instances can be. Jitter along a way stays under half the spacing.
+
 Stand repeats within their section's strips, as the presets' posts, masts and sleepers do: beyond them, nothing is under them on an embankment or a bridge. Model each object standing at its origin, its front along -z and its +x to the way's right; an arm reaching over the way from the right side extends along -x. An `InstancedMesh` with `count` set to `repeat.count` and `frustumCulled` off draws every instance, cleared instances at scale 0; prefer a Lod, which culls by cluster and draws only live instances.
 
 ## Materials

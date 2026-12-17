@@ -1,18 +1,38 @@
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, type LoadingManager, type Object3D } from "three/webgpu";
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
+  Float32BufferAttribute,
+  Group,
+  IcosahedronGeometry,
+  Mesh,
+  MeshStandardNodeMaterial,
+  type LoadingManager,
+  type Object3D,
+} from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Lod } from "@drawcall/lod";
 import type { Roads } from "@drawcall/road";
 
 // The objects the network repeats, drawn by @drawcall/lod straight from the instances Roads places on the GPU. Each
-// stands with its foot at the origin, its arm, if any, reaching along -x over the way.
+// stands with its foot at the origin, its front along -z, its arm, if any, reaching along -x over the way. Their
+// colours multiply the instance's colour, which tints the cars.
 
 const box = (x: number, y: number, z: number, at: [number, number, number]) => new BoxGeometry(x, y, z).translate(...at);
 const pole = (radius: number, height: number) => new CylinderGeometry(radius * 0.8, radius, height, 8).translate(0, height / 2, 0);
 
-function prop(parts: BufferGeometry[], color: number, metalness: number): Mesh {
-  const geometry = mergeGeometries(parts);
+/** One mesh of `parts`, each `[geometry, colour]`, or geometries of one `color`. */
+function prop(parts: BufferGeometry[] | [BufferGeometry, number][], color: number, metalness: number): Mesh {
+  const coloured = parts.map((part) => (Array.isArray(part) ? part : ([part, color] as [BufferGeometry, number])));
+  for (const [geometry, hex] of coloured) {
+    const { r, g, b } = new Color(hex);
+    const count = geometry.getAttribute("position").count;
+    geometry.setAttribute("color", new Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3));
+  }
+  const geometry = mergeGeometries(coloured.map(([part]) => (part.index ? part.toNonIndexed() : part)));
   if (!geometry) throw new Error("props: the parts did not merge");
-  const mesh = new Mesh(geometry, new MeshStandardNodeMaterial({ color, roughness: 0.5, metalness }));
+  const mesh = new Mesh(geometry, new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.5, metalness }));
   mesh.castShadow = true;
   return mesh;
 }
@@ -26,6 +46,29 @@ const props: Record<string, () => { object: Object3D; minPixels: number }> = {
     minPixels: 3,
   }),
   sleeper: () => ({ object: prop([box(2.6, 0.16, 0.26, [0, 0, 0])], 0x6b645c, 0), minPixels: 2 }),
+  tree: () => ({
+    object: prop(
+      [
+        [pole(0.18, 3.2), 0x5a4632],
+        [new IcosahedronGeometry(2.4, 1).scale(1, 1.25, 1).translate(0, 5.2, 0), 0x4d7a3a],
+      ],
+      0,
+      0,
+    ),
+    minPixels: 3,
+  }),
+  car: () => ({
+    object: prop(
+      [
+        [box(1.8, 0.75, 4.3, [0, 0.55, 0]), 0xffffff],
+        [box(1.6, 0.55, 2.2, [0, 1.2, 0.2]), 0x2a3036],
+      ],
+      0,
+      0.4,
+    ),
+    minPixels: 2,
+  }),
+  bollard: () => ({ object: prop([pole(0.07, 0.9)], 0x3d4247, 0.3), minPixels: 2 }),
 };
 
 /** A Lod drawing each of `roads`' repeats, as a child of the repeat, kept up to date with its clusters. */

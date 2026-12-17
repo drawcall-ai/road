@@ -1,4 +1,4 @@
-import { cos, cross, float, Fn, If, instanceIndex, Loop, mat4, normalize, select, sin, storage, uint, vec3, vec4 } from "three/tsl";
+import { cos, cross, float, Fn, If, instanceIndex, Loop, mat4, mix, normalize, select, sin, storage, uint, vec3, vec4 } from "three/tsl";
 import type { ComputeNode, Node } from "three/webgpu";
 import { JUNCTION, BED, SPAN, WAY } from "../format.js";
 import type { RoadRepeat } from "../repeats.js";
@@ -54,6 +54,17 @@ export function planesPass(buffers: Buffers): ComputeNode {
   })().computeKernel([64]);
 }
 
+/** A 32-bit integer hash (lowbias32), the same as `hash` on the CPU. */
+export function hashNode(x: Node<"uint">): Node<"uint"> {
+  const a = x.bitXor(x.shiftRight(uint(16))).mul(uint(0x7feb352d)).toVar();
+  const b = a.bitXor(a.shiftRight(uint(15))).mul(uint(0x846ca68b)).toVar();
+  return b.bitXor(b.shiftRight(uint(16)));
+}
+
+/** A hash's top 24 bits as a fraction in [0, 1), as `unit` on the CPU. */
+const unitOf = (h: Node<"uint">): Node<"float"> => float(h.shiftRight(uint(8))).div(2 ** 24);
+const signed = (h: Node<"uint">): Node<"float"> => unitOf(h).mul(2).sub(1);
+
 /** The pass placing and clearing `repeat`'s instances. */
 export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
   const bindings = buffers.compute;
@@ -67,33 +78,45 @@ export function placePass(buffers: Buffers, repeat: RoadRepeat): ComputeNode {
     If(instanceIndex.lessThan(uint(range.y)), () => {
       const item = work.element(uint(range.x).add(instanceIndex)).toVar();
       If(item.x.equal(WORK_KIND.place), () => {
-        const head = spans.element(item.y.mul(SPAN.size).add(SPAN.head)).toVar();
-        const place = spans.element(item.y.mul(SPAN.size).add(SPAN.place)).toVar();
-        const look = spans.element(item.y.mul(SPAN.size).add(SPAN.look)).toVar();
+        const record = (part: number) => spans.element(item.y.mul(SPAN.size).add(part)).toVar();
+        const [head, place, look, jitter, vary] = [record(SPAN.head), record(SPAN.place), record(SPAN.look), record(SPAN.jitter), record(SPAN.vary)];
         const segment = segmentOf(bindings, tileOf(bindings, item.z).segments.add(uint(head.x)));
         const way = wayOf(bindings, segment.way, segment.tile);
         const color = vec4(linearColor(look.z), 1);
+        const seed = uint(vary.z);
+        // The kept places' instances follow one another from the span's slot.
+        const kept = uint(0).toVar();
         Loop({ start: uint(0), end: uint(head.w), type: "uint", condition: "<" }, ({ i }) => {
-          const station = head.z.add(float(i).mul(place.x));
-          const u = station.sub(segment.s0).div(segment.length).clamp(0, 1).toVar();
-          const frame = frameAt(segment, u);
-          const offset = sectionAt(bindings, way.section, frame.sampled, uint(0), place.y).anchor.add(place.z).toVar();
-          const spot = sample(bindings, segment, way, frame, u, offset);
-          const raise = raiseOf(kindAt(bindings, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
-          const position = vec3(spot.at.x, spot.height.add(raise).sub(bindings.camera.y), spot.at.y).add(shift);
-          const tangent = vec3(frame.tangent.x, 0, frame.tangent.y);
-          const upright = look.y.equal(1);
-          const up = select(upright, vec3(0, 1, 0), spot.normal).toVar();
-          const along = normalize(select(upright, tangent, tangent.add(vec3(0, spot.grade, 0)))).toVar();
-          const back = normalize(along.sub(up.mul(along.dot(up))))
-            .negate()
-            .toVar();
-          const turned = (axis: Node<"vec3">) => axis.mul(cos(look.x)).add(cross(up, axis).mul(sin(look.x)));
-          const z = turned(back);
-          const x = cross(up, z);
-          const slot = item.w.add(uint(place.w)).add(i);
-          matrices.element(slot).assign(mat4(vec4(x, 0), vec4(up, 0), vec4(z, 0), vec4(position, 1)));
-          colors.element(slot).assign(color);
+          const keep = hashNode(seed.bitXor(hashNode(uint(head.z).add(i)))).toVar();
+          If(keep.bitAnd(uint(0xffffff)).lessThan(uint(jitter.w)), () => {
+            // As `variation` draws them on the CPU: one hash after another.
+            const h1 = hashNode(keep).toVar();
+            const h2 = hashNode(h1).toVar();
+            const h3 = hashNode(h2).toVar();
+            const h4 = hashNode(h3).toVar();
+            const station = place.y.add(float(i).mul(place.x)).add(signed(h1).mul(jitter.x));
+            const u = station.sub(segment.s0).div(segment.length).clamp(0, 1).toVar();
+            const frame = frameAt(segment, u);
+            const offset = sectionAt(bindings, way.section, frame.sampled, uint(0), place.z).anchor.add(place.w).add(signed(h2).mul(jitter.y)).toVar();
+            const spot = sample(bindings, segment, way, frame, u, offset);
+            const raise = raiseOf(kindAt(bindings, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
+            const position = vec3(spot.at.x, spot.height.add(raise).sub(bindings.camera.y), spot.at.y).add(shift);
+            const tangent = vec3(frame.tangent.x, 0, frame.tangent.y);
+            const upright = look.y.equal(1);
+            const up = select(upright, vec3(0, 1, 0), spot.normal).toVar();
+            const along = normalize(select(upright, tangent, tangent.add(vec3(0, spot.grade, 0)))).toVar();
+            const back = normalize(along.sub(up.mul(along.dot(up))))
+              .negate()
+              .toVar();
+            const turn = look.x.add(signed(h3).mul(jitter.z)).toVar();
+            const z = back.mul(cos(turn)).add(cross(up, back).mul(sin(turn))).toVar();
+            const x = cross(up, z);
+            const scale = mix(vary.x, vary.y, unitOf(h4)).toVar();
+            const slot = item.w.add(uint(look.w)).add(kept);
+            matrices.element(slot).assign(mat4(vec4(x.mul(scale), 0), vec4(up.mul(scale), 0), vec4(z.mul(scale), 0), vec4(position, 1)));
+            colors.element(slot).assign(color);
+            kept.addAssign(1);
+          });
         });
       });
       If(item.x.equal(WORK_KIND.clear), () => {

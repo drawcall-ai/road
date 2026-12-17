@@ -1,4 +1,5 @@
 import { bezierPoint } from "../alignment/bezier.js";
+import { runOf, thresholdOf } from "../alignment/places.js";
 import { STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
 import { bedOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
@@ -242,32 +243,21 @@ function encodeSection(way: LaidWay, leaf: boolean, tables: TableBuilder): numbe
   return data;
 }
 
-/** The repeats of `way`'s section along `segment`, at stations phase + k spacing in [s0, s0 + length). */
+/** The places of `way`'s section's repeats along `segment` whose stations, jittered, lie on it, and their kept instances. */
 function spans(way: LaidWay, segment: Segment, local: number, tables: TableBuilder, totals: number[], into: number[]): void {
-  for (const repeat of way.section.repeats ?? []) {
-    const phase = repeat.phase ?? 0;
-    const first = phase + Math.ceil((segment.s0 - phase) / repeat.spacing) * repeat.spacing;
-    const end = segment.s0 + segment.length;
-    if (first >= end) continue;
-    const count = Math.floor((end - first - 1e-6) / repeat.spacing) + 1;
+  (way.section.repeats ?? []).forEach((repeat, index) => {
     const id = tables.repeat(repeat);
+    const run = runOf(way, index, repeat, segment.s0, segment.s0 + segment.length);
+    if (!run || run.kept === 0) return;
     const slot = totals[id] ?? 0;
-    totals[id] = slot + count;
-    into.push(
-      local,
-      id,
-      first,
-      count,
-      repeat.spacing,
-      repeat.boundary,
-      repeat.offset ?? 0,
-      slot,
-      repeat.turn ?? 0,
-      repeat.upright === false ? 0 : 1,
-      repeat.color ?? 0xffffff,
-      0,
-    );
-  }
+    totals[id] = slot + run.kept;
+    const { along = 0, across = 0, turn = 0, scale: [low, high] = [1, 1] } = repeat.jitter ?? {};
+    into.push(local, id, run.k0, run.places);
+    into.push(repeat.spacing, run.first, repeat.boundary, repeat.offset ?? 0);
+    into.push(repeat.turn ?? 0, repeat.upright === false ? 0 : 1, repeat.color ?? 0xffffff, slot);
+    into.push(along, across, turn, thresholdOf(repeat));
+    into.push(low, high, run.seed, 0);
+  });
 }
 
 /** A segment's middle, which places it in the tile it lies in. */

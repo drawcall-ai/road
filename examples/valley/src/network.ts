@@ -1,9 +1,10 @@
-import { motorway, ramp, street, track, type Junction, type RoadNetwork, type Way } from "@drawcall/road";
+import { motorway, ramp, street, track, type Junction, type Repeat, type RoadNetwork, type Section, type Way } from "@drawcall/road";
 import { terrain } from "./terrain.ts";
 
 // A town on a grid of streets with a roundabout at its centre, a motorway passing south of it with an exit and an
 // entry towards it, a double-track railway east of it that crosses over the motorway and under a road, and a spur
-// leaving the railway at a turnout. Plain data: baked once in Node by the cache plugin.
+// leaving the railway at a turnout. Its arterials are avenues of trees, its side streets have cars parked along them
+// and bollards where they begin. Plain data: baked once in Node by the cache plugin.
 
 const BLOCK = 150;
 /** Grid lines of the town from -SPAN to SPAN; the middle ones carry wider streets. */
@@ -52,7 +53,7 @@ function town(junctions: Junction[], ways: Way[]): void {
           from: id(i, j),
           to: id(ni, nj),
           via: bend === 0 ? [] : [{ at: middle, radius: 120 }],
-          section: street(arterial ? { lanes: 2, cycle: 1.6 } : {}),
+          section: arterial ? avenue() : sideStreet(),
         });
       }
     }
@@ -74,6 +75,48 @@ function town(junctions: Junction[], ways: Way[]): void {
     ],
     section: street({ lamps: 0 }),
   });
+}
+
+/**
+ * A street with two lanes each way and cycle lanes, lined with trees on both sidewalks, clear of the crossings at its
+ * ends: each a little off its place, turned and sized at random, with a gap where about one in five would stand.
+ */
+function avenue(): Section {
+  const section = street({ lanes: 2, cycle: 1.6 });
+  const strips = section.strips.length;
+  const tree = (boundary: number, phase: number): Repeat => ({
+    name: "tree",
+    spacing: 14,
+    phase,
+    boundary,
+    extent: 7,
+    from: 35,
+    to: -35,
+    jitter: { along: 2, across: 0.3, turn: Math.PI, scale: [0.75, 1.25] },
+    chance: 0.8,
+  });
+  // Halfway across each sidewalk, between the lamps.
+  return { ...section, repeats: [...(section.repeats ?? []), tree(0.5, 7), tree(strips - 0.5, 0)] };
+}
+
+/** The colours of parked cars; each is a repeat of its own, all drawn as one `car`. */
+const CARS = [0xb8bcc2, 0x2d3a5c, 0x8c1c1c, 0xf2f2ee, 0x20262b];
+
+/**
+ * A street with cars parked along both kerbs, about half the spaces taken, each a little askew, and bollards on the
+ * right sidewalk over its first 30 m.
+ */
+function sideStreet(): Section {
+  const section = street();
+  const strips = section.strips.length;
+  const space = 6 * CARS.length;
+  const cars = CARS.flatMap((color, i): Repeat[] => [
+    // Along the right kerb facing along the way, and along the left one facing back, 1.1 m off the kerb.
+    { name: "car", spacing: space, phase: i * 6, boundary: strips - 1, offset: -1.1, extent: 2.5, color, jitter: { along: 0.8, across: 0.15, turn: 0.05 }, chance: 0.5 },
+    { name: "car", spacing: space, phase: i * 6 + 3, boundary: 1, offset: 1.1, extent: 2.5, color, turn: Math.PI, jitter: { along: 0.8, across: 0.15, turn: 0.05 }, chance: 0.5 },
+  ]);
+  const bollards: Repeat = { name: "bollard", spacing: 2.5, boundary: strips - 1, offset: 0.4, extent: 1, from: 10, to: 30 };
+  return { ...section, repeats: [...(section.repeats ?? []), ...cars, bollards] };
 }
 
 /**

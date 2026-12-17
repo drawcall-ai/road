@@ -1,6 +1,6 @@
 import { cos, sin } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { motorway, ramp, street, track, type RoadNetwork, type Terrain } from "../../src/index.js";
+import { motorway, ramp, street, track, type Repeat, type RoadNetwork, type Terrain } from "../../src/index.js";
 
 /**
  * A small network with every junction kind: a crossroads, a roundabout, a motorway exit, a railway turnout and an
@@ -30,7 +30,7 @@ export function town(): RoadNetwork {
       { id: "deckSouth", at: [-700, 500] },
     ],
     ways: [
-      { id: "high", from: "west", to: "cross", section: street({ lanes: 2 }) },
+      { id: "high", from: "west", to: "cross", section: avenue() },
       { from: "cross", to: "east", via: [{ at: [150, 20], radius: 200 }], section: street() },
       { from: "north", to: "cross", section: street() },
       { from: "cross", to: "south", section: street() },
@@ -46,6 +46,24 @@ export function town(): RoadNetwork {
       { from: "deckSouth", to: "deck", section: street() },
     ],
   };
+}
+
+/** A street with a row of trees on its left sidewalk, which varies them every way a repeat can. */
+function avenue() {
+  const section = street({ lanes: 2 });
+  const tree: Repeat = {
+    name: "tree",
+    spacing: 9,
+    boundary: 0.5,
+    extent: 3,
+    from: 30,
+    to: -40,
+    jitter: { along: 3, across: 0.5, turn: Math.PI, scale: [0.6, 1.4] },
+    chance: 0.6,
+    upright: false,
+    color: 0x88aa66,
+  };
+  return { ...section, repeats: [...(section.repeats ?? []), tree] };
 }
 
 /** Rolling ground. */

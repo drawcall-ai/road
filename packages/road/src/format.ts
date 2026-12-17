@@ -20,8 +20,11 @@ export interface Tables {
   styles: number[][];
   /** Outline points, x and y in turn. */
   outlines: number[];
-  /** Each repeat name, the radius its objects fit in, and the most instances of it a tile places. */
-  repeats: { name: string; extent: number; most: number }[];
+  /**
+   * Each repeat name, the radius its objects fit in at their largest, the range of their scales, and the most instances
+   * of it a tile places.
+   */
+  repeats: { name: string; extent: number; scale: [number, number]; most: number }[];
 }
 
 /** The regions of a tile's file after its header, in order: one per kind of record, each copied to a pool of its own. */
@@ -159,15 +162,22 @@ export const GORE = {
   pairs: 1,
 } as const;
 
-/** A run of repeats along a segment: where they start, how many, and where their instances go. */
+/**
+ * A run of a repeat's places along a segment, `k0` to `k0 + places`, each varied at random by its seed and `k`: where
+ * they stand, how they vary, and where the instances of those kept go, one after another.
+ */
 export const SPAN = {
-  size: 3,
-  /** segment repeat first count */
+  size: 5,
+  /** segment repeat k0 places */
   head: 0,
-  /** spacing at offset slot */
+  /** spacing first boundary offset: place `k0 + i` stands at station `first + i spacing` */
   place: 1,
-  /** turn upright color */
+  /** turn upright color slot */
   look: 2,
+  /** along across turn chance: jitter, and the kept places' share as a threshold of 24-bit hashes */
+  jitter: 3,
+  /** scaleMin scaleMax seed */
+  vary: 4,
 } as const;
 
 /**
