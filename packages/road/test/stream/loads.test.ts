@@ -89,15 +89,28 @@ it("makes room from the tiles used longest ago, never from those the view wants"
   expect([...room.held].some((resident) => !first.has(resident.origin.join()))).toBe(true);
 });
 
-it("draws coarser tiles while the tiles a view needs do not fit, and warns once", async () => {
+it("draws coarser tiles while the tiles a view needs do not fit, fetches each once, and warns once", async () => {
   const root = tileTree(file);
-  const index = new RoadIndex(file, async (name) => outputs[name] ?? new Uint8Array());
+  const fetched = new Map<string, number>();
+  const index = new RoadIndex(file, async (name) => {
+    fetched.set(name, (fetched.get(name) ?? 0) + 1);
+    return outputs[name] ?? new Uint8Array();
+  });
   const errors: Error[] = [];
   const loads = new Loads(index, store(3), (error) => errors.push(error));
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   try {
-    const refinement = await settle(root, loads, view([0, 0], 300), 0);
+    const at = view([0, 0], 300);
+    const refinement = await settle(root, loads, at, 0);
     expect(refinement.draw.length).toBeGreaterThan(0);
+    // The crowded tiles keep their bytes while the view needs them, waiting for room rather than fetching again.
+    for (let frame = 200; frame < 260; frame++) {
+      const later = refine(root, at, flatTerrain, frame);
+      loads.upload(later.want, frame);
+      loads.fetch(later.want);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect([...fetched.values()].every((times) => times === 1)).toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
   } finally {
     warn.mockRestore();

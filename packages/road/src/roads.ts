@@ -81,12 +81,13 @@ export class Roads extends Object3D {
   private readonly meshes: Mesh[];
   private renderer: Renderer | null = null;
   private failure: Error | undefined;
+  /** Counts rounds in which each camera drawing the Roads updates it once: what a round used stays resident through it. */
   private frame = 0;
+  private readonly updated = new Set<Camera>();
   private disposed = false;
   private readonly eye = new Vector3();
-  private readonly last = new Vector3();
-  private lastTime = -1;
-  private readonly velocity = new Vector3();
+  /** Where each camera was at its last update, and how fast it moves. */
+  private readonly motions = new WeakMap<Camera, { at: Vector3; time: number; velocity: Vector3 }>();
 
   constructor(index: RoadIndex, options: RoadsOptions = {}) {
     super();
@@ -139,17 +140,21 @@ export class Roads extends Object3D {
   }
 
   private stream(camera: Camera, renderer: Renderer): void {
-    this.frame++;
+    if (this.updated.has(camera)) {
+      this.frame++;
+      this.updated.clear();
+    }
+    this.updated.add(camera);
     this.updateWorldMatrix(true, false);
     const toLocal = matrix.copy(this.matrixWorld).invert();
     const eye = this.eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toLocal);
     const now = performance.now();
-    if (this.lastTime >= 0) {
-      const dt = Math.max((now - this.lastTime) / 1000, 1e-3);
-      this.velocity.lerp(step.subVectors(eye, this.last).divideScalar(dt), 0.2);
-    }
-    this.last.copy(eye);
-    this.lastTime = now;
+    let motion = this.motions.get(camera);
+    if (!motion) this.motions.set(camera, (motion = { at: eye.clone(), time: now, velocity: new Vector3() }));
+    const dt = Math.max((now - motion.time) / 1000, 1e-3);
+    motion.velocity.lerp(step.subVectors(eye, motion.at).divideScalar(dt), 0.2);
+    motion.at.copy(eye);
+    motion.time = now;
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.matrixWorld),
       camera.coordinateSystem,
@@ -157,7 +162,7 @@ export class Roads extends Object3D {
     );
     const pixels = ((camera.projectionMatrix.elements[5] ?? 1) * drawingHeight(renderer) * Roads.quality) / 2;
     const ortho = "isOrthographicCamera" in camera && camera.isOrthographicCamera === true;
-    const view = { eye, ahead: ahead.copy(eye).addScaledVector(this.velocity, LOOKAHEAD), frustum, pixels, ortho };
+    const view = { eye, ahead: ahead.copy(eye).addScaledVector(motion.velocity, LOOKAHEAD), frustum, pixels, ortho };
     const refinement = refine(this.root, view, this.terrain, this.frame);
     this.loads.upload(refinement.want, this.frame);
     this.loads.fetch(refinement.want);
@@ -190,7 +195,7 @@ export class Roads extends Object3D {
 
     this.anchor.position.copy(eye);
     this.anchor.updateMatrixWorld();
-    this.item.hold(!refinement.complete || this.loads.busy);
+    this.item.sync(renderer, !refinement.complete || this.loads.busy);
   }
 
   /** Free its GPU buffers, materials and meshes, its repeats' instances among them. */

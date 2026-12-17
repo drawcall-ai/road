@@ -55,9 +55,9 @@ export class Loads {
    * view used since before `frame`.
    */
   upload(want: readonly TileNode[], frame: number): void {
-    // A crowded tile no view wants any more lets go of its bytes; it is fetched again if one does.
+    // A crowded tile no view used this round lets go of its bytes; it is fetched again if one needs it.
     for (const node of this.arrived)
-      if (node.state === "crowded" && !want.includes(node)) {
+      if (node.state === "crowded" && node.used < frame) {
         this.arrived.delete(node);
         node.data = null;
         node.state = "absent";

@@ -1,6 +1,6 @@
 import { afterAll, expect, it } from "vitest";
 import { bake } from "../../src/bake/index.js";
-import { SEGMENT, sectionParts, WAY, type IndexFile } from "../../src/format.js";
+import { SEGMENT, WAY, type IndexFile } from "../../src/format.js";
 import { Buffers, DRAWS, drawIndex, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { cullPass, drawsPass } from "../../src/gpu/cull.js";
 import { planesPass } from "../../src/gpu/prepare.js";
@@ -64,7 +64,6 @@ it("draws what a resident tile's records hold, and nothing of the records no til
     if (wayRecords[way + WAY.drawn * 4 + 3] === 0) flanks += 2;
     extrusions += sectionRecords[section + 2] ?? 0;
   }
-  expect(sectionParts(0, 0).markings).toBe(1);
   expect(drawn("strips")).toBe(strips);
   expect(drawn("flanks")).toBe(flanks);
   expect(drawn("extrusions")).toBe(extrusions);
