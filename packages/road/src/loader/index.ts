@@ -1,7 +1,7 @@
 import { Loader } from "three/webgpu";
 import { CacheEntry } from "@drawcall/cache";
 import type { RoadNetwork } from "../network/types.js";
-import { FORMAT, type IndexFile, TILE_ENTRY, tileName } from "../format.js";
+import { type IndexFile, TILE_ENTRY, tileName } from "../format.js";
 import { FETCHES, RoadIndex } from "./road-index.js";
 
 /** Makes the network to bake: plain data, made anew each time it is called. */
@@ -11,6 +11,12 @@ export type RoadSource = () => RoadNetwork | Promise<RoadNetwork>;
 export interface RoadRequest {
   source: RoadSource;
 }
+
+/**
+ * The bake's version: bump it with any change to what a bake writes, its format or how it lays a network out, which
+ * bakes every network again.
+ */
+const BAKE = 3;
 
 /**
  * Bakes a network once, in Node through @drawcall/cache, into an index and one file per tile, and loads them in
@@ -32,7 +38,7 @@ export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
 
   override async loadAsync(request: RoadRequest): Promise<RoadIndex> {
     const entry = new CacheEntry({
-      version: `@drawcall/road@${FORMAT}`,
+      version: `@drawcall/road@${BAKE}`,
       inputs: { source: request.source },
       // Cheap, as it runs again on every hit: the source runs in compute.
       resolve: ({ source }) => source,

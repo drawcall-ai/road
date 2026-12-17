@@ -4,9 +4,6 @@
 // pool, found through the tile slot that loading stamps into each segment, junction and gore. Integers are stored as
 // exact f32 values, colours as their 24-bit sRGB hex.
 
-/** The format's version: bump it with any change to what a bake writes, which bakes every network again. */
-export const FORMAT = 2;
-
 /** The tile pyramid: a quadtree over the network's square, from its root at level 0 to its leaves. */
 export interface Grid {
   /** The root tile's south-west corner (smallest x and z) and size. */

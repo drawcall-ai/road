@@ -107,7 +107,15 @@ it("forgets the failure of a tile no view needs any more once its wait is over",
   const size = file.grid.size;
   await settle(root, loads, view([file.grid.x + size / 2, file.grid.z + size / 2], size), 0);
   expect(loads.error?.message).toBe("offline");
-  // Rounds later, with no view wanting it, its failure is forgotten.
+  // Its wait over while a view still holds it without wanting it, it is kept, to be fetched when wanted.
+  const node = (function find(at: TileNode): TileNode | undefined {
+    return at.name === failing ? at : at.children.map(find).find(Boolean);
+  })(root);
+  if (!node) throw new Error("no failing node");
+  node.used = 5000;
+  loads.fetch([], 5000);
+  expect(loads.error?.message).toBe("offline");
+  // Rounds later, with no view using it, its failure is forgotten.
   loads.fetch([], 10000);
   expect(loads.error).toBeUndefined();
 });

@@ -43,8 +43,9 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
     return Array.from({ length: count }, (_, i) => ({ slot: first + i, origin }));
   });
   const total = slots.length * SAMPLES.length;
-  const out = new StorageBufferAttribute(new Float32Array(total * 4), 4);
-  const results = storage(out, "vec4", total);
+  // Per sample, its position and station, then its normal.
+  const out = new StorageBufferAttribute(new Float32Array(total * 2 * 4), 4);
+  const results = storage(out, "vec4", total * 2);
   const slotList = new StorageBufferAttribute(new Uint32Array(slots.map(({ slot }) => slot)), 1);
   const slotNode = storage(slotList, "uint", slots.length).toReadOnly();
   const bindings = buffers.compute;
@@ -63,7 +64,8 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
       const frame = frameAt(segment, u);
       const spot = sample(bindings, segment, way, frame, u, offset);
       const raise = raiseOf(kindAt(bindings, way.section, frame.s, offset)).mul(dropOf(way, frame.s));
-      results.element(instanceIndex).assign(vec4(spot.at.x, spot.height.add(raise), spot.at.y, frame.s));
+      results.element(instanceIndex.mul(2)).assign(vec4(spot.at.x, spot.height.add(raise), spot.at.y, frame.s));
+      results.element(instanceIndex.mul(2).add(1)).assign(vec4(spot.normal, 0));
     });
   })().computeKernel([64]);
   await gpu.renderer.computeAsync(evaluate, total);
@@ -83,12 +85,15 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
     const alignment = new Alignment(found.way, found.segments);
     SAMPLES.forEach(([u, offset], k) => {
       const station = s0 + length * u;
-      const cpu = alignment.sample(station, offset, terrain).position;
-      const base = (i * SAMPLES.length + k) * 4;
+      const { position: cpu, normal } = alignment.sample(station, offset, terrain);
+      const base = (i * SAMPLES.length + k) * 2 * 4;
       const [x, y, z, s] = [(values[base] ?? 0) + camera[0], values[base + 1] ?? 0, (values[base + 2] ?? 0) + camera[2], values[base + 3] ?? 0];
       expect(Math.abs(s - station)).toBeLessThan(1e-3);
       expect(Math.hypot(x - cpu.x, z - cpu.z)).toBeLessThan(0.01);
       expect(Math.abs(y - cpu.y)).toBeLessThan(0.01);
+      // Normals within a tenth of a degree.
+      const facing = (values[base + 4] ?? 0) * normal.x + (values[base + 5] ?? 0) * normal.y + (values[base + 6] ?? 0) * normal.z;
+      expect(facing).toBeGreaterThan(Math.cos((0.1 * Math.PI) / 180));
       blended += Number(found.way.end.junction !== null && station > found.way.curve.length - 40);
     });
   }

@@ -44,11 +44,11 @@ export class Loads {
   fetch(want: readonly TileNode[], round: number): void {
     this.round = round;
     // A failed tile is fetched again once its wait is over; one no view uses any more is forgotten, to fail anew.
-    for (const [node, { from }] of this.retries)
-      if (node.state === "failed" && round >= from) {
-        node.state = "absent";
-        if (!inUse(node, round)) this.retries.delete(node);
-      }
+    for (const [node, { from }] of this.retries) {
+      if (round < from) continue;
+      if (node.state === "failed") node.state = "absent";
+      if (node.state === "absent" && !inUse(node, round)) this.retries.delete(node);
+    }
     for (const node of want) {
       if (this.fetching >= FETCHES) return;
       if (node.state !== "absent") continue;
