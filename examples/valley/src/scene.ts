@@ -1,14 +1,18 @@
 import { Color, DirectionalLight, Fog, HemisphereLight, LoadingManager, Scene, type Camera } from "three/webgpu";
-import { Roads, type RoadIndex } from "@drawcall/road";
+import { CachedRoadLoader, Roads } from "@drawcall/road";
 import { terrain } from "./terrain.ts";
 import { ground } from "./ground.ts";
 import { drawRepeats } from "./props.ts";
 
-// The valley's scene, without a page: the page draws it on its canvas, the screenshot script in Node.
+// The valley's scene, without a page: the page draws it on its canvas, the screenshot script in Node, both through Vite,
+// whose cache plugin bakes the network once.
 
 const SKY = new Color(0xb9cbd9);
 
-export function valleyScene(index: RoadIndex) {
+export async function valleyScene() {
+  const index = await new CachedRoadLoader().loadAsync({
+    source: async () => (await import("./network.ts")).valley(),
+  });
   const scene = new Scene();
   scene.background = SKY;
   scene.fog = new Fog(SKY, 3000, 26000);

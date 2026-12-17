@@ -1,11 +1,24 @@
 import { bake } from "../../src/bake/index.js";
 import type { IndexFile } from "../../src/format.js";
+import { RoadIndex } from "../../src/loader/road-index.js";
+import type { RoadNetwork } from "../../src/network/types.js";
 import { Buffers, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
 import { isResident, TileStore, type Resident } from "../../src/gpu/tiles.js";
 import { RoadRepeat } from "../../src/repeats.js";
 import { tileTree, type TileNode } from "../../src/stream/tree.js";
 import type { Terrain } from "../../src/terrain.js";
 import { town } from "./town.js";
+
+/** `network` baked here and now, without a cache, as a Roads streams it. */
+export function bakeIndex(network: RoadNetwork): RoadIndex {
+  const outputs = bake(network);
+  const file: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
+  return new RoadIndex(file, async (name) => {
+    const bytes = outputs[name];
+    if (!bytes) throw new Error(`bakeIndex: no tile ${name}`);
+    return bytes;
+  });
+}
 
 /**
  * The town baked, and the GPU's pools as a Roads on `terrain` keeps them, still empty: its buffers, `blocks` blocks of

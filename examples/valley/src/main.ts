@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3, WebGPURenderer } from "three/webgpu";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { Lod } from "@drawcall/lod";
-import { CachedRoadLoader, Roads } from "@drawcall/road";
+import { Roads } from "@drawcall/road";
 import { placeOf, valleyScene, views, type View } from "./scene.ts";
 import { terrain } from "./terrain.ts";
 
@@ -17,10 +17,7 @@ renderer.shadowMap.enabled = true;
 document.body.append(renderer.domElement);
 await renderer.init();
 
-const index = await new CachedRoadLoader().loadAsync({
-  source: async () => (await import("./network.ts")).valley(),
-});
-const valley = valleyScene(index);
+const valley = await valleyScene();
 const camera = new PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 40000);
 const controls = new MapControls(camera, renderer.domElement);
 controls.enableDamping = true;

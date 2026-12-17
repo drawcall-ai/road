@@ -1,6 +1,7 @@
 import { afterAll, expect, it, vi } from "vitest";
 import { AmbientLight, DirectionalLight, LoadingManager, PerspectiveCamera, Scene } from "three/webgpu";
-import { bakeRoads, Roads } from "../../src/index.js";
+import { Roads } from "../../src/index.js";
+import { bakeIndex } from "../fixtures/baked.js";
 import { terrain, town } from "../fixtures/town.js";
 import { drawnPixels, headless } from "./renderer.js";
 
@@ -17,7 +18,7 @@ it("draws roads once the tiles its view needs have arrived", async () => {
   let loading = false;
   manager.onStart = () => (loading = true);
   manager.onLoad = () => (loading = false);
-  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  const roads = new Roads(bakeIndex(town()), { terrain, manager });
   const scene = new Scene().add(new AmbientLight(0xffffff, 1.2), new DirectionalLight(0xffffff, 2), roads);
   // Up close, every tile down to the leaves; from afar, coarse tiles with only the wider ways.
   const views: [[number, number, number], [number, number, number]][] = [
@@ -51,7 +52,7 @@ it("stops when another renderer draws it, reporting why outside the render, and 
   const manager = new LoadingManager();
   const reported: string[] = [];
   manager.onError = (name) => reported.push(name);
-  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  const roads = new Roads(bakeIndex(town()), { terrain, manager });
   const scene = new Scene().add(roads);
   camera.position.set(30, 45, -60);
   camera.lookAt(0, 0, 0);
@@ -86,7 +87,7 @@ it("draws in a shadow map what the camera's view drew, leaving the view's draws 
   let loading = false;
   manager.onStart = () => (loading = true);
   manager.onLoad = () => (loading = false);
-  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  const roads = new Roads(bakeIndex(town()), { terrain, manager });
   // A sun whose shadow camera sees only a few metres: culling for it would leave the view nearly empty.
   const sun = new DirectionalLight(0xffffff, 2);
   sun.position.set(10, 50, 10);
@@ -108,7 +109,7 @@ it("draws in a shadow map what the camera's view drew, leaving the view's draws 
 });
 
 it("refuses to be cloned with its scene, saying what to do instead", () => {
-  const roads = new Roads(bakeRoads(town()), { terrain });
+  const roads = new Roads(bakeIndex(town()), { terrain });
   expect(() => new Scene().add(roads).clone()).toThrow(/make another from the same RoadIndex/);
   roads.dispose();
 });
@@ -118,7 +119,7 @@ it("draws no more of the screen at a lower quality, only less detail", async () 
   let loading = false;
   manager.onStart = () => (loading = true);
   manager.onLoad = () => (loading = false);
-  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  const roads = new Roads(bakeIndex(town()), { terrain, manager });
   const scene = new Scene().add(new AmbientLight(0xffffff, 1.2), roads);
   // From afar, where ways draw as ribbons at least a pixel or two wide.
   camera.position.set(-3000, 3000, 4000);
@@ -141,7 +142,7 @@ it("stops on a device offering only WebGPU's compatibility mode, reporting why o
   const manager = new LoadingManager();
   const reported: string[] = [];
   manager.onError = (name) => reported.push(name);
-  const roads = new Roads(bakeRoads(town()), { terrain, manager });
+  const roads = new Roads(bakeIndex(town()), { terrain, manager });
   const scene = new Scene().add(roads);
   const backend: unknown = gpu.renderer.backend;
   const thrown: unknown[] = [];

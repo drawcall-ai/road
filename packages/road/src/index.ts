@@ -3,7 +3,6 @@ export { markings } from "./network/markings.js";
 export { motorway, ramp, street, track } from "./network/presets.js";
 export { CachedRoadLoader } from "./loader/index.js";
 export type { RoadIndex } from "./loader/road-index.js";
-export { bakeRoads } from "./bake/index.js";
 export { Roads } from "./roads.js";
 export type { RoadRepeat } from "./repeats.js";
 export { STRIP_KINDS } from "./alignment/section.js";

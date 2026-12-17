@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "shots": "node --experimental-strip-types --no-warnings scripts/shots.ts"
+    "shots": "vite build --ssr scripts/shots.ts --outDir dist/shots && node dist/shots/shots.js"
   },
   "dependencies": {
     "@drawcall/cache": "^0.15.2",

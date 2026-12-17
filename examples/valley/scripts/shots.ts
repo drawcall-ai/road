@@ -1,11 +1,10 @@
 // Renders each view of the valley in Node, on a WebGPU device of @drawcall/webgpu, into shots/<view>.png once
-// everything the view needs has loaded: `pnpm shots`.
+// everything the view needs has loaded: `pnpm shots`, which builds it with Vite first, as the page is built, so that the
+// cache plugin's transform lets its load bake the network, once, into the page's cache.
 import { mkdir } from "node:fs/promises";
 import { createCanvas } from "@drawcall/webgpu";
 import { PerspectiveCamera, WebGPURenderer } from "three/webgpu";
 import sharp from "sharp";
-import { bakeRoads } from "@drawcall/road";
-import { valley } from "../src/network.ts";
 import { placeOf, valleyScene, views } from "../src/scene.ts";
 
 const [width, height] = [1280, 720];
@@ -15,7 +14,7 @@ const renderer: unknown = Reflect.construct(WebGPURenderer, [{ canvas, antialias
 if (!(renderer instanceof WebGPURenderer)) throw new Error("three did not make a WebGPURenderer");
 await renderer.init();
 renderer.shadowMap.enabled = true;
-const world = valleyScene(bakeRoads(valley()));
+const world = await valleyScene();
 const camera = new PerspectiveCamera(55, width / height, 0.5, 40000);
 let loading = false;
 world.manager.onStart = () => (loading = true);
