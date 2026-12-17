@@ -1,5 +1,6 @@
 import type { Repeat } from "../network/types.js";
 import type { LaidWay } from "../layout/laid.js";
+import { rangeOf } from "./section.js";
 
 // Where a repeat's instances stand along a way, and how each varies: the bake chooses which places a segment carries
 // and counts those kept, the GPU places them. Both draw each place's chances from the same 32-bit integer hashes of
@@ -55,12 +56,12 @@ export function runOf(way: LaidWay, index: number, repeat: Repeat, s0: number, s
   const { spacing } = repeat;
   const along = repeat.jitter?.along ?? 0;
   const length = way.curve.length;
-  const at = (s: number) => (s < 0 ? length + s : s);
+  const [from, to] = rangeOf(repeat, length, `way ${way.id}: repeat ${repeat.name}`);
   const phase = (((repeat.phase ?? 0) % spacing) + spacing) % spacing;
   const seed = seedOf(way, index);
   // The places in [from, to], near the segment.
-  const lowest = Math.max(Math.ceil((Math.max(at(repeat.from ?? 0), 0) - phase) / spacing), Math.floor((s0 - along - phase) / spacing), 0);
-  const highest = Math.min(Math.floor((Math.min(at(repeat.to ?? length), length) - phase) / spacing), Math.ceil((s1 + along - phase) / spacing));
+  const lowest = Math.max(Math.ceil((Math.max(from, 0) - phase) / spacing), Math.floor((s0 - along - phase) / spacing), 0);
+  const highest = Math.min(Math.floor((Math.min(to, length) - phase) / spacing), Math.ceil((s1 + along - phase) / spacing));
   let k0 = -1;
   let places = 0;
   let kept = 0;

@@ -190,8 +190,8 @@ export const SECTION = {
   /** The first strip: width a0 a1 b0, then b1 kind direction. */
   strips: 1,
   stripSize: 2,
-  /** Each extrusion: boundary offset outlineStart outlineCount, then color roughness metalness size. */
-  extrusionSize: 2,
+  /** Each extrusion: boundary offset outlineStart outlineCount, then color roughness metalness size, then from to. */
+  extrusionSize: 3,
 } as const;
 
 /** vec4s of a section of `strips` strips and `extrusions` extrusions, and where its parts start. */

@@ -1,6 +1,6 @@
 import { afterAll, expect, it, vi } from "vitest";
-import { AmbientLight, DirectionalLight, LoadingManager, PerspectiveCamera, Scene } from "three/webgpu";
-import { Roads } from "../../src/index.js";
+import { AmbientLight, DirectionalLight, LoadingManager, PerspectiveCamera, Scene, Vector3 } from "three/webgpu";
+import { Roads, type Extrusion, type RoadNetwork } from "../../src/index.js";
 import { bakeIndex } from "../fixtures/baked.js";
 import { terrain, town } from "../fixtures/town.js";
 import { drawnPixels, headless } from "./renderer.js";
@@ -165,5 +165,37 @@ it("stops on a device offering only WebGPU's compatibility mode, reporting why o
   expect(thrown).toEqual([roads.error]);
   expect(reported).toHaveLength(1);
   expect([...roads.repeats.values()].every((repeat) => !repeat.visible)).toBe(true);
+  roads.dispose();
+});
+
+it("draws an extrusion only between its stations", async () => {
+  // A 3 m wall, 1 m thick, from 100 m along a 300 m way to 100 m before its end, seen from above its side, close enough for the leaves
+  // that carry extrusions, with nothing else drawn.
+  const wall: Extrusion = { outline: [[-0.5, 0], [-0.5, 3], [0.5, 3], [0.5, 0]], boundary: 0.5, from: 100, to: -100, color: 0xffffff };
+  const network: RoadNetwork = {
+    junctions: [
+      { id: "a", at: [0, 0] },
+      { id: "b", at: [300, 0] },
+    ],
+    ways: [{ from: "a", to: "b", section: { strips: [{ kind: "verge", width: 4 }], extrusions: [wall] } }],
+  };
+  const manager = new LoadingManager();
+  let loading = false;
+  manager.onStart = () => (loading = true);
+  manager.onLoad = () => (loading = false);
+  const roads = new Roads(bakeIndex(network), { manager });
+  roads.materials.surface.visible = roads.materials.flank.visible = false;
+  const scene = new Scene().add(new AmbientLight(0xffffff, 2), roads);
+  camera.position.set(150, 25, -80);
+  camera.lookAt(150, 0, 0);
+  camera.updateMatrixWorld();
+  expect(await drawnPixels(gpu, scene, camera, () => loading)).toBeGreaterThan(0);
+  const pixels = await gpu.canvas.readPixels();
+  // Anything in the column of the screen at a station: its wall inside its ends, nothing outside them.
+  const drawnAt = (station: number) => {
+    const column = Math.round(((new Vector3(station, 1.5, 0).project(camera).x + 1) / 2) * width);
+    return Array.from({ length: height }, (_, row) => pixels[(row * width + column) * 4 + 3] ?? 0).some((alpha) => alpha > 0);
+  };
+  expect([92, 97, 103, 150, 197, 203, 208].map(drawnAt)).toEqual([false, false, true, true, true, false, false]);
   roads.dispose();
 });

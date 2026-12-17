@@ -133,17 +133,25 @@ export interface MarkingLine {
 }
 
 /**
+ * Where an extrusion or a repeat lies on a way: along `boundary`, numbered as `Section.reference`, `offset` metres to
+ * the right of it, from station `from` to station `to`, negative stations counting back from the way's end. Along the
+ * whole way by default. A strip's taper or end leaves it in place: give it the strip's stations to follow the strip.
+ */
+interface Placement {
+  boundary: number;
+  offset?: number;
+  from?: number;
+  to?: number;
+}
+
+/**
  * A 2D outline swept along a way: a rail head, a barrier beam, a kerb. Points are `[across, up]` in metres from where
  * it sits on the way's surface, below any raise of sidewalks and islands, across to the right. Consecutive points form
- * the faces, at most six of them, each facing to the left of the direction it runs in. Where a way enters a plate or
- * ring, it lowers to the road with raised strips, as kerbs do, over the last 2 m.
+ * the faces, at most six of them, each facing to the left of the direction it runs in. It lowers into the road over
+ * the last 2 m before each of its ends: at `from` and `to`, and where its way enters a plate or ring, as kerbs do.
  */
-export interface Extrusion {
+export interface Extrusion extends Placement {
   outline: readonly OutlinePoint[];
-  /** The boundary it sits on, fractional within a strip, as `Section.reference`. */
-  boundary: number;
-  /** Moves it across, to the right, in metres. */
-  offset?: number;
   /** sRGB hex. */
   color: number;
   /** 0.6 by default. */
@@ -157,14 +165,11 @@ export interface Extrusion {
  * keep their places whatever draws the way. `Roads.repeats` carries their instances for the app to draw. `jitter` and
  * `chance` vary them at random, the same way each time their tiles load: rows of trees, parked cars, scattered bollards.
  */
-export interface Repeat {
+export interface Repeat extends Placement {
   /** Names the instances in `Roads.repeats`; repeats of the same name share them. */
   name: string;
   spacing: number;
   phase?: number;
-  /** The boundary they stand on, fractional within a strip, as `Section.reference`. */
-  boundary: number;
-  offset?: number;
   /** Radius around an instance's origin that its object fits in, which bounds the instance clusters. */
   extent: number;
   /** Turn about the up axis in radians: 0 faces the instance's -z along the way, its +x to the way's right. */
@@ -173,9 +178,6 @@ export interface Repeat {
   upright?: boolean;
   /** sRGB hex for `instanceColor`; white by default. */
   color?: number;
-  /** The first and last station of the places, negative ones counting back from the way's end; the whole way by default. */
-  from?: number;
-  to?: number;
   /**
    * Random variation of each instance: up to `along` metres along the way, less than half `spacing`, and `across`
    * metres across it either way, up to `turn` radians about the up axis either way, and a uniform scale between

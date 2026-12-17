@@ -1,6 +1,6 @@
 import { bezierPoint } from "../alignment/bezier.js";
 import { runOf, thresholdOf } from "../alignment/places.js";
-import { STRIP_KINDS } from "../alignment/section.js";
+import { rangeOf, STRIP_KINDS } from "../alignment/section.js";
 import type { Segment } from "../alignment/segments.js";
 import { bedOf, leftOf, widthOf, type End, type LaidJunction, type LaidWay } from "../layout/laid.js";
 import {
@@ -229,7 +229,7 @@ function encodeSection(way: LaidWay, leaf: boolean, tables: TableBuilder): numbe
     const size = Math.max(...extrusion.outline.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
     data.splice(
       (parts.extrusions + i * SECTION.extrusionSize) * 4,
-      8,
+      12,
       extrusion.boundary,
       extrusion.offset ?? 0,
       tables.outline(extrusion),
@@ -238,6 +238,9 @@ function encodeSection(way: LaidWay, leaf: boolean, tables: TableBuilder): numbe
       extrusion.roughness ?? 0.6,
       extrusion.metalness ?? 0,
       size,
+      ...rangeOf(extrusion, way.curve.length, `way ${way.id}: an extrusion`),
+      0,
+      0,
     );
   });
   return data;

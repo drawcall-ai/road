@@ -139,11 +139,12 @@ export function styleOf(bindings: Bindings, section: U, strips: U, j: U): U {
   return uint(select(k.equal(0), four.x, select(k.equal(1), four.y, select(k.equal(2), four.z, four.w))));
 }
 
-/** Extrusion `e` of a section of `strips` strips: where it sits, its outline, and its colour, roughness, metalness and size. */
+/** Extrusion `e` of a section of `strips` strips: where it sits, its outline, its colour, roughness, metalness and size, and its stations. */
 export function extrusionOf(bindings: Bindings, section: U, strips: U, e: U) {
   const record = partsOf(section, strips).extrusions.add(e.mul(SECTION.extrusionSize)).toVar();
   const place = bindings.sections.element(record).toVar();
   const look = bindings.sections.element(record.add(1)).toVar();
+  const range = bindings.sections.element(record.add(2)).toVar();
   return {
     boundary: place.x,
     offset: place.y,
@@ -153,6 +154,8 @@ export function extrusionOf(bindings: Bindings, section: U, strips: U, e: U) {
     roughness: look.y,
     metalness: look.z,
     size: look.w,
+    from: range.x,
+    to: range.y,
   };
 }
 

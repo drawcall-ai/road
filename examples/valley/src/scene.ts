@@ -51,6 +51,7 @@ export const views = [
   { name: "parking", from: [165, 5, -292], to: [290, 0, -300] },
   { name: "barrier", from: [300, 1.8, 1294], to: [200, 0.6, 1299.5] },
   { name: "ramp", from: [95, 2.2, 1120], to: [215, 0.5, 1262] },
+  { name: "gore", from: [330, 12, 1250], to: [420, 0, 1282] },
   { name: "exit", from: [700, 26, 1262], to: [540, 0, 1282] },
   { name: "railway", from: [1064, 13, -770], to: [1112, 0, -672] },
   { name: "bridge", from: [1040, 4, 72], to: [1100, 6, 10] },
