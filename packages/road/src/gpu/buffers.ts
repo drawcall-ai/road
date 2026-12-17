@@ -1,0 +1,152 @@
+import { IndirectStorageBufferAttribute, StorageBufferAttribute, Vector3, Vector4 } from "three/webgpu";
+import { storage, uniform } from "three/tsl";
+import type { IndexFile } from "../bake/index.js";
+import { GORE, JUNCTION, MAX_ARMS, MAX_FACES, SEGMENT, SPAN, WAY } from "../layout.js";
+import type { Terrain } from "../terrain.js";
+import { Pool } from "./pool.js";
+import { TILE_STRIDE, type Reads } from "./spec.js";
+
+// Everything a Roads keeps on the GPU, allocated once at its creation and sized from its index for a mid-range phone:
+// pools that tiles take ranges of, the tile table, the shared tables, the lists the cull pass fills, the indirect
+// draws, and the work list of what arriving tiles need computed.
+
+/** Tiles resident at once: what the tile table holds. */
+export const MAX_TILES = 192;
+/** Tile-sized shares of each pool: how many of the largest tiles fit at once. */
+const SHARES = 48;
+/** Leaf tiles whose repeats are placed at once. */
+export const REPEAT_BLOCKS = 48;
+/** Quads along a segment, per tessellation bucket. */
+export const QUADS = [2, 8, 32] as const;
+/** Quads along each fillet of a plate. */
+export const FILLET = 8;
+
+/** The indirect draws, in the order of their arguments and list regions. */
+export const DRAWS = [
+  "strips0",
+  "strips1",
+  "strips2",
+  "flanks0",
+  "flanks1",
+  "flanks2",
+  "extrusions0",
+  "extrusions1",
+  "extrusions2",
+  "plates",
+  "skirts",
+  "gores",
+] as const;
+export type Draw = (typeof DRAWS)[number];
+export const drawIndex = (draw: Draw): number => DRAWS.indexOf(draw);
+
+/** Vertices each instance of a draw has. */
+export function verticesOf(draw: Draw): number {
+  const quads = QUADS[Number(draw.at(-1))] ?? 0;
+  if (draw.startsWith("strips")) return quads * 6;
+  if (draw.startsWith("flanks")) return quads * 2 * 6;
+  if (draw.startsWith("extrusions")) return quads * MAX_FACES * 6;
+  if (draw === "plates") return MAX_ARMS * 3 * (1 + FILLET);
+  if (draw === "skirts") return MAX_ARMS * FILLET * 6;
+  return (GORE.points - 1) * 6;
+}
+
+export class Buffers {
+  readonly segments: Pool;
+  readonly ways: Pool;
+  readonly sections: Pool;
+  readonly junctions: Pool;
+  readonly gores: Pool;
+  readonly spans: Pool;
+  readonly tiles = new StorageBufferAttribute(new Float32Array(MAX_TILES * TILE_STRIDE * 4), 4);
+  readonly styles: StorageBufferAttribute;
+  readonly outlines: StorageBufferAttribute;
+  /** Each draw's list starts here, and holds at most this many instances. */
+  readonly starts: number[] = [];
+  readonly capacities: number[] = [];
+  readonly lists: StorageBufferAttribute;
+  /** What the cull pass counts per draw, atomically. */
+  readonly counts = new StorageBufferAttribute(new Uint32Array(DRAWS.length), 1);
+  /** vertexCount instanceCount firstVertex firstInstance, per draw. */
+  readonly args: IndirectStorageBufferAttribute;
+  /** Work items for the passes of a frame: room for every resident way, junction and span at once, as moving the repeats' origin places them all again. */
+  readonly work: StorageBufferAttribute;
+  readonly uniforms = {
+    camera: uniform(new Vector3()),
+    /** Pixels a metre covers one metre from the camera, times Roads.quality. */
+    pixels: uniform(1),
+    ortho: uniform(0),
+    /** The camera's frustum planes, relative to the camera's position. */
+    planes: Array.from({ length: 6 }, () => uniform(new Vector4())),
+    /** The camera's position less the repeats' origin, which instances are placed relative to. */
+    shift: uniform(new Vector3()),
+    /** The first and last work item of a pass. */
+    work: uniform(new Vector4()),
+  };
+  /** The pools as render pipelines read them. */
+  readonly reads: Reads;
+  /** The same as compute pipelines read and write them: one binding per buffer, writable. */
+  readonly writes: Reads;
+
+  constructor(index: IndexFile, terrain: Terrain) {
+    const { most } = index;
+    this.segments = new Pool(Math.max(most.segments, 1) * SHARES, SEGMENT.size);
+    this.ways = new Pool(Math.max(most.ways, 1) * SHARES, WAY.size);
+    this.sections = new Pool(Math.max(most.sections, 1) * SHARES, 1);
+    this.junctions = new Pool(Math.max(most.junctions, 1) * SHARES, JUNCTION.size);
+    this.gores = new Pool(Math.max(most.gores, 1) * SHARES, GORE.size);
+    this.spans = new Pool(Math.max(most.spans, 1) * REPEAT_BLOCKS, SPAN.size);
+    this.styles = new StorageBufferAttribute(new Float32Array(index.styles.flat()), 4);
+    this.outlines = new StorageBufferAttribute(new Float32Array(padded(index.outlines)), 4);
+    this.work = new StorageBufferAttribute(
+      new Uint32Array((this.ways.capacity + this.junctions.capacity + this.spans.capacity + 4 * REPEAT_BLOCKS * index.repeats.length) * 4),
+      4,
+    );
+    const segments = this.segments.capacity;
+    for (const draw of DRAWS) {
+      const capacity = draw.startsWith("strips")
+        ? segments * 4
+        : draw.startsWith("flanks") || draw.startsWith("extrusions")
+          ? segments * 2
+          : draw === "gores"
+            ? this.gores.capacity
+            : this.junctions.capacity;
+      this.starts.push(this.capacities.reduce((sum, c) => sum + c, 0));
+      this.capacities.push(capacity);
+    }
+    this.lists = new StorageBufferAttribute(new Uint32Array(this.capacities.reduce((sum, c) => sum + c, 0)), 1);
+    this.args = new IndirectStorageBufferAttribute(new Uint32Array(DRAWS.flatMap((draw) => [verticesOf(draw), 0, 0, 0])), 1);
+    this.reads = this.readsOf(terrain, true);
+    this.writes = this.readsOf(terrain, false);
+  }
+
+  private readsOf(terrain: Terrain, readOnly: boolean): Reads {
+    const node = (attribute: StorageBufferAttribute, name: string) => {
+      const storageNode = storage(attribute, "vec4", 0).setName(name);
+      return readOnly ? storageNode.toReadOnly() : storageNode;
+    };
+    return {
+      segments: node(this.segments.attribute, "roadSegments"),
+      ways: node(this.ways.attribute, "roadWays"),
+      sections: node(this.sections.attribute, "roadSections"),
+      junctions: node(this.junctions.attribute, "roadJunctions"),
+      gores: node(this.gores.attribute, "roadGores"),
+      tiles: node(this.tiles, "roadTiles"),
+      styles: node(this.styles, "roadStyles"),
+      outlines: node(this.outlines, "roadOutlines"),
+      camera: this.uniforms.camera,
+      terrain,
+    };
+  }
+
+  dispose(): void {
+    const pools = [this.segments, this.ways, this.sections, this.junctions, this.gores, this.spans].map((pool) => pool.attribute);
+    for (const attribute of [...pools, this.tiles, this.styles, this.outlines, this.lists, this.counts, this.args, this.work]) attribute.dispose();
+  }
+}
+
+/** `values` as whole vec4s, at least one. */
+function padded(values: readonly number[]): number[] {
+  const out = [...values];
+  while (out.length === 0 || out.length % 4 !== 0) out.push(0);
+  return out;
+}

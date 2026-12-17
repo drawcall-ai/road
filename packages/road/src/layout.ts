@@ -1,7 +1,11 @@
 // The GPU layout of a tile, which the baker writes and the shaders read in place: records of vec4s of f32, laid out
-// in a tile's file as the storage pools hold them, so that loading a tile copies its bytes and parses nothing. Indices
-// within a record are tile-local; the shaders add the bases the tile got in each pool. Integers are stored as exact
-// f32 values, colours as their 24-bit sRGB hex.
+// in a tile's file as the storage pools hold them, so that loading a tile copies its bytes and parses nothing but its
+// header. Indices within a record are tile-local; the shaders add the bases the tile got in each pool, found through
+// the tile slot that loading stamps into each segment, junction and gore. Integers are stored as exact f32 values,
+// colours as their 24-bit sRGB hex.
+
+/** The tile slot stamped into records no loaded tile owns. */
+export const NO_TILE = 65535;
 
 /** The tile file's header: u32 words, then one u32 per repeat name, padded to whole vec4s. */
 export const HEADER = {
@@ -33,7 +37,7 @@ export const SEGMENT = {
   span: 2,
   /** height at u = 0, 0.5, 1; taper (1 when a strip tapers within it) */
   height: 3,
-  /** weight of the height against the terrain at u = 0, 0.5, 1 */
+  /** weight of the height against the terrain at u = 0, 0.5, 1; the tile slot that holds it, stamped on loading */
   weight: 4,
   /** cant at u = 0, 0.5, 1 */
   cant: 5,
@@ -62,10 +66,10 @@ export const PLANE = { none: 0, terrain: 1, level: 2 } as const;
 /** The most ways a junction's plate joins. */
 export const MAX_ARMS = 6;
 
-/** A junction: centre, kind and plane, and for a plate, its arms by angle. */
+/** A junction: centre and plane, and for a plate, its arms by angle. */
 export const JUNCTION = {
   size: 3 + 2 * MAX_ARMS,
-  /** cx cz arms plate (1 when it draws a plate) */
+  /** cx cz arms (0 for no plate) tile (stamped on loading) */
   head: 0,
   /** reach y mode width */
   plane: 1,
@@ -79,7 +83,7 @@ export const JUNCTION = {
 export const GORE = {
   points: 24,
   size: 25,
-  /** junction count */
+  /** junction count tile (stamped on loading) */
   head: 0,
   pairs: 1,
 } as const;

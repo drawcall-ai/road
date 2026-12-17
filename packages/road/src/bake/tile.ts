@@ -152,7 +152,7 @@ function endRecord(end: End, [ox, oz]: [number, number]): number[] {
 function junctionRecord(junction: LaidJunction, [ox, oz]: [number, number]): number[] {
   const { plate } = junction;
   if (plate.length > MAX_ARMS) throw new Error(`junction ${junction.id}: a plate joins at most ${MAX_ARMS} ways, not ${plate.length}`);
-  const record = [junction.at[0] - ox, junction.at[1] - oz, plate.length, plate.length > 0 ? 1 : 0];
+  const record = [junction.at[0] - ox, junction.at[1] - oz, plate.length, 0];
   const mode = junction.y === undefined ? PLANE.terrain : PLANE.level;
   record.push(junction.reach, junction.y ?? 0, mode, junction.width);
   record.push(0, 0, 0, pixelsFor(junction.width, junction.kind === "turnout"));
