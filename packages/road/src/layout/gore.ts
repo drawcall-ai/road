@@ -9,11 +9,11 @@ const NOSE = 2.5;
 
 /**
  * A ramp junction's gore: pairs of points across it from the through way's edge to the branch's, from the junction to
- * the nose. It lies on the junction's plane.
+ * the nose. It lies on the junction's bed.
  */
 export interface Gore {
   pairs: [Point, Point][];
-  /** Its length along the branch, which the junction's plane reaches past. */
+  /** Its length along the branch, which the junction's bed reaches past. */
   length: number;
 }
 

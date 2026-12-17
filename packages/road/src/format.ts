@@ -47,7 +47,7 @@ export type Counts = Record<Region, number>;
  */
 export interface IndexFile extends Tables {
   grid: Grid;
-  tiles: TileEntry[];
+  tiles: TileRow[];
   most: Counts;
   total: Counts;
   /** The most strips and extrusions any section has, which bound what a segment draws. */
@@ -59,7 +59,7 @@ export interface IndexFile extends Tables {
  * whether anything follows the terrain, its geometric error and its file's size, 0 for a tile with nothing of its own
  * above tiles that do.
  */
-export type TileEntry = [
+export type TileRow = [
   level: number,
   x: number,
   z: number,
@@ -74,8 +74,8 @@ export type TileEntry = [
   bytes: number,
 ];
 
-/** Where each field of a `TileEntry` sits. */
-export const TILE_ENTRY = { minX: 3, minZ: 4, maxX: 5, maxZ: 6, low: 7, high: 8, follows: 9, error: 10, bytes: 11 } as const;
+/** Where each field of a `TileRow` sits. */
+export const TILE_ROW = { minX: 3, minZ: 4, maxX: 5, maxZ: 6, low: 7, high: 8, follows: 9, error: 10, bytes: 11 } as const;
 
 export const tileName = (level: number, x: number, z: number): string => `tile-${level}-${x}-${z}.bin`;
 

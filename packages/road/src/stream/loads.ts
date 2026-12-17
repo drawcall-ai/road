@@ -23,6 +23,7 @@ export class Loads {
   /** Each tile failing to load: its first error, its failures, and the round from which it is fetched again. */
   private readonly retries = new Map<TileNode, { error: Error; failures: number; from: number }>();
   private round = 0;
+  private disposed = false;
   /** Every tile on the GPU. */
   readonly onGpu = new Set<TileNode>();
 
@@ -59,6 +60,8 @@ export class Loads {
       this.index.load(node.name).then(
         (data) => {
           this.fetching--;
+          // A fetch landing after the Roads is gone keeps nothing and reports nothing.
+          if (this.disposed) return;
           this.retries.delete(node);
           node.data = data;
           node.state = "arrived";
@@ -66,6 +69,7 @@ export class Loads {
         },
         (reason: unknown) => {
           this.fetching--;
+          if (this.disposed) return;
           this.fail(node, reason instanceof Error ? reason : new Error(String(reason)));
         },
       );
@@ -90,8 +94,17 @@ export class Loads {
       if (budget <= 0) return;
       const data = node.data;
       if (!data) continue;
+      // Only a tile a view wanted this round or the last makes room; one that arrived after the views moved on takes
+      // free room or none.
+      const wanted = node.wanted >= round - 1;
       let resident = this.store.add(data, node.origin, node.box);
-      while (!isResident(resident) && this.evict(round, resident)) resident = this.store.add(data, node.origin, node.box);
+      while (wanted && !isResident(resident) && this.evict(round, resident)) resident = this.store.add(data, node.origin, node.box);
+      if (!isResident(resident) && !wanted) {
+        this.fetched.delete(node);
+        node.data = null;
+        node.state = "absent";
+        continue;
+      }
       if (!isResident(resident)) {
         // It tries again each round, as the views move on and free room.
         node.state = "crowded";
@@ -134,6 +147,7 @@ export class Loads {
   }
 
   dispose(): void {
+    this.disposed = true;
     for (const node of this.onGpu) if (node.resident) this.store.remove(node.resident);
     this.onGpu.clear();
     this.fetched.clear();

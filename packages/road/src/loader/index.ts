@@ -1,7 +1,7 @@
 import { Loader } from "three/webgpu";
 import { CacheEntry } from "@drawcall/cache";
 import type { RoadNetwork } from "../network/types.js";
-import { type IndexFile, TILE_ENTRY, tileName } from "../format.js";
+import { type IndexFile, TILE_ROW, tileName } from "../format.js";
 import { FETCHES, RoadIndex } from "./road-index.js";
 
 /** Makes the network to bake: plain data, made anew each time it is called. */
@@ -16,7 +16,7 @@ export interface RoadRequest {
  * The bake's version: bump it with any change to what a bake writes, its format or how it lays a network out, which
  * bakes every network again.
  */
-const BAKE = 6;
+const BAKE = 7;
 
 /**
  * Bakes a network once, in Node through @drawcall/cache, into an index and one file per tile, and loads them in
@@ -51,7 +51,7 @@ export class CachedRoadLoader extends Loader<RoadIndex, RoadRequest> {
     this.manager.itemStart(key);
     try {
       const file: IndexFile = JSON.parse(new TextDecoder().decode(await entry.load("index.json")));
-      const stored = file.tiles.filter((tile) => tile[TILE_ENTRY.bytes] > 0);
+      const stored = file.tiles.filter((tile) => tile[TILE_ROW.bytes] > 0);
       const load = (name: string) => entry.load(name);
       if (this.buildsAll) {
         await Promise.all(stored.map(([level, x, z]) => load(tileName(level, x, z))));

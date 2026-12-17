@@ -5,7 +5,7 @@ import { segmentsOf } from "../alignment/segments.js";
 import { cuts, detailOf, errorOf, gridOf, keeps, leafCuts, tileSize } from "./pyramid.js";
 import { TableBuilder } from "./tables.js";
 import { encodeTile, midpoint, type TileContent } from "./tile.js";
-import { byRegion, REGIONS, tileName, type Counts, type IndexFile, type TileEntry, TILE_ENTRY, MAX_WAY_LENGTH } from "../format.js";
+import { byRegion, REGIONS, tileName, type Counts, type IndexFile, type TileRow, TILE_ROW, MAX_WAY_LENGTH } from "../format.js";
 import { RoadIndex } from "../loader/road-index.js";
 
 // Baking: the network laid out, cut into the tile pyramid's levels, and written as `index.json` and one GPU-ready file
@@ -69,7 +69,7 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
   }
 
   const outputs: Record<string, Uint8Array> = {};
-  const entries = new Map<string, TileEntry>();
+  const entries = new Map<string, TileRow>();
   const most: Counts = byRegion(() => 0);
   const total: Counts = byRegion(() => 0);
   for (const [name, content] of contents) {
@@ -99,15 +99,15 @@ export function bake(network: RoadNetwork): Record<string, Uint8Array> {
       [level, x, z] = [level - 1, x >> 1, z >> 1];
       const name = tileName(level, x, z);
       const parent = entries.get(name) ?? [level, x, z, Infinity, Infinity, -Infinity, -Infinity, null, null, 0, errorOf(grid, level), 0];
-      parent[TILE_ENTRY.minX] = Math.min(parent[TILE_ENTRY.minX], entry[TILE_ENTRY.minX]);
-      parent[TILE_ENTRY.minZ] = Math.min(parent[TILE_ENTRY.minZ], entry[TILE_ENTRY.minZ]);
-      parent[TILE_ENTRY.maxX] = Math.max(parent[TILE_ENTRY.maxX], entry[TILE_ENTRY.maxX]);
-      parent[TILE_ENTRY.maxZ] = Math.max(parent[TILE_ENTRY.maxZ], entry[TILE_ENTRY.maxZ]);
+      parent[TILE_ROW.minX] = Math.min(parent[TILE_ROW.minX], entry[TILE_ROW.minX]);
+      parent[TILE_ROW.minZ] = Math.min(parent[TILE_ROW.minZ], entry[TILE_ROW.minZ]);
+      parent[TILE_ROW.maxX] = Math.max(parent[TILE_ROW.maxX], entry[TILE_ROW.maxX]);
+      parent[TILE_ROW.maxZ] = Math.max(parent[TILE_ROW.maxZ], entry[TILE_ROW.maxZ]);
       // Its heights too: culling a parent culls its children.
-      const [low, high] = [entry[TILE_ENTRY.low], entry[TILE_ENTRY.high]];
-      if (low !== null) parent[TILE_ENTRY.low] = Math.min(parent[TILE_ENTRY.low] ?? Infinity, low);
-      if (high !== null) parent[TILE_ENTRY.high] = Math.max(parent[TILE_ENTRY.high] ?? -Infinity, high);
-      if (entry[TILE_ENTRY.follows] === 1) parent[TILE_ENTRY.follows] = 1;
+      const [low, high] = [entry[TILE_ROW.low], entry[TILE_ROW.high]];
+      if (low !== null) parent[TILE_ROW.low] = Math.min(parent[TILE_ROW.low] ?? Infinity, low);
+      if (high !== null) parent[TILE_ROW.high] = Math.max(parent[TILE_ROW.high] ?? -Infinity, high);
+      if (entry[TILE_ROW.follows] === 1) parent[TILE_ROW.follows] = 1;
       entries.set(name, parent);
     }
   }

@@ -48,27 +48,7 @@ async function settle(root: TileNode, loads: Loads, at: ReturnType<typeof view>,
   throw new Error("the view never settled");
 }
 
-it("draws the parent of a tile that fails to load, settles, and reports the failure", async () => {
-  const root = tileTree(file);
-  const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
-  if (!leaf) throw new Error("no leaf");
-  const failing = `tile-${leaf[0]}-${leaf[1]}-${leaf[2]}.bin`;
-  const index = new RoadIndex(file, async (name) => {
-    if (name === failing) throw new Error("offline");
-    return outputs[name] ?? new Uint8Array();
-  });
-  const errors: Error[] = [];
-  const loads = new Loads(index, store(Infinity), (error) => errors.push(error));
-  const size = file.grid.size;
-  const refinement = await settle(root, loads, view([file.grid.x + size / 2, file.grid.z + size / 2], size), 0);
-  expect(errors.map((error) => error.message)).toEqual(["offline"]);
-  expect(loads.error?.message).toBe("offline");
-  expect(refinement.draw.some((node) => node.name === failing)).toBe(false);
-  const parent = `tile-${leaf[0] - 1}-${leaf[1] >> 1}-${leaf[2] >> 1}.bin`;
-  expect(refinement.draw.some((node) => node.name === parent)).toBe(true);
-});
-
-it("fetches a failed tile again after a while, and draws it once it arrives", async () => {
+it("draws the parent of a tile that fails, fetches it again after a while, and draws it once it arrives", async () => {
   const root = tileTree(file);
   const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
   if (!leaf) throw new Error("no leaf");
@@ -83,7 +63,9 @@ it("fetches a failed tile again after a while, and draws it once it arrives", as
   const size = file.grid.size;
   const at = view([file.grid.x + size / 2, file.grid.z + size / 2], size);
   const first = await settle(root, loads, at, 0);
+  // Its parent draws in its place meanwhile.
   expect(first.draw.some((node) => node.name === flaky)).toBe(false);
+  expect(first.draw.some((node) => node.name === tileName(leaf[0] - 1, leaf[1] >> 1, leaf[2] >> 1))).toBe(true);
   offline = false;
   // Rounds later, the failed tile is fetched again.
   loads.fetch([], 1000);
@@ -320,4 +302,31 @@ it("keeps what each of two cameras uses, fetching nothing again once both views 
   }
   expect(fetched.size).toBe(0);
   expect(loads.busy).toBe(false);
+});
+
+it("makes room only for tiles a view wants, letting one that arrived too late go", async () => {
+  const [a, b, late] = tileTree(file)
+    .children.flatMap((child) => child.children)
+    .filter((node) => node.state === "absent");
+  if (!a || !b || !late) throw new Error("too few tiles");
+  let land: () => void = () => undefined;
+  const landed = new Promise<void>((resolve) => (land = resolve));
+  const index = new RoadIndex(file, async (name) => {
+    if (name === late.name) await landed;
+    return outputs[name] ?? new Uint8Array();
+  });
+  const room = store(2);
+  const loads = new Loads(index, room, () => undefined);
+  // A view wants all three; two land and fill the store.
+  for (const node of [a, b, late]) node.wanted = 0;
+  loads.fetch([a, b, late], 0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  loads.upload([a, b], 0);
+  expect(room.held.size).toBe(2);
+  // Long after the views moved on, the third lands: it takes no tile's room, and lets its bytes go.
+  land();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  loads.upload([], 100);
+  expect([a, b].every((node) => node.state === "resident")).toBe(true);
+  expect(late.state).toBe("absent");
 });
