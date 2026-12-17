@@ -7,7 +7,7 @@ import type { TileNode } from "./tree.js";
 // in this round or the last stays. A tile that does not fit takes the room of those no view used for longest; one that
 // does not fit beside what the views use waits, crowded out, while coarser tiles draw. A tile that fails to load is
 // fetched again after a while, twice as long each time, as a phone's connection may only have dropped for a moment;
-// one no view uses when its wait ends is forgotten, to fail anew if a view needs it later.
+// one no view wants when its wait ends is forgotten, to fail anew if a view wants it later.
 
 const UPLOAD_BYTES = 512 * 1024;
 /** Rounds before a failed tile is fetched again, the first time: about a second at 60 frames a second. */
@@ -45,11 +45,11 @@ export class Loads {
   /** Start fetching the most wanted of `want` that are not yet on their way, within the budget, in `round`. */
   fetch(want: readonly TileNode[], round: number): void {
     this.round = round;
-    // A failed tile is fetched again once its wait is over; one no view uses any more is forgotten, to fail anew.
+    // A failed tile is fetched again once its wait is over; one no view wants any more is forgotten, to fail anew.
     for (const [node, { from }] of this.retries) {
       if (round < from) continue;
       if (node.state === "failed") node.state = "absent";
-      if (node.state === "absent" && !inUse(node, round)) this.retries.delete(node);
+      if (node.state === "absent" && node.wanted < round - 1) this.retries.delete(node);
     }
     for (const node of want) {
       if (this.fetching >= FETCHES) return;

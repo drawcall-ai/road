@@ -21,8 +21,10 @@ export interface TileNode {
   state: "empty" | "absent" | "loading" | "arrived" | "crowded" | "resident" | "failed";
   data: Uint8Array | null;
   resident: Resident | null;
-  /** The last round a camera's view held it. */
+  /** The last round a camera's view held it, which keeps it from eviction. */
   used: number;
+  /** The last round a camera's view wanted it loaded. */
+  wanted: number;
   /** Whether its box has its heights yet. */
   measured: boolean;
   low: number | null;
@@ -47,6 +49,7 @@ export function tileTree(file: IndexFile): TileNode {
       data: null,
       resident: null,
       used: -1,
+      wanted: -1,
       measured: false,
       low,
       high,

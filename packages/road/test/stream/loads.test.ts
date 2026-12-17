@@ -94,7 +94,7 @@ it("fetches a failed tile again after a while, and draws it once it arrives", as
   expect(loads.error).toBeUndefined();
 });
 
-it("forgets the failure of a tile no view holds any more once its wait is over", async () => {
+it("forgets the failure of a tile no view wants any more once its wait is over, though a view still sees it", async () => {
   const root = tileTree(file);
   const leaf = file.tiles.find(([level, , , , , , , , , , , bytes]) => level === file.grid.leaves && bytes > 0);
   if (!leaf) throw new Error("no leaf");
@@ -107,15 +107,16 @@ it("forgets the failure of a tile no view holds any more once its wait is over",
   const size = file.grid.size;
   await settle(root, loads, view([file.grid.x + size / 2, file.grid.z + size / 2], size), 0);
   expect(loads.error?.message).toBe("offline");
-  // Its wait over while a view still holds it without wanting it, it is kept, to be fetched when wanted.
+  // Its wait over while a view still wants it, it is kept, to be fetched.
   const node = (function find(at: TileNode): TileNode | undefined {
     return at.name === failing ? at : at.children.map(find).find(Boolean);
   })(root);
   if (!node) throw new Error("no failing node");
-  node.used = 5000;
+  node.wanted = 5000;
   loads.fetch([], 5000);
   expect(loads.error?.message).toBe("offline");
-  // Rounds later, with no view using it, its failure is forgotten.
+  // Rounds later, a view sees it, with its parent drawing in its place, but no longer wants it: it is forgotten.
+  node.used = 10000;
   loads.fetch([], 10000);
   expect(loads.error).toBeUndefined();
 });

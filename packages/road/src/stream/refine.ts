@@ -42,7 +42,10 @@ export function refine(root: TileNode, view: View, terrain: Terrain, round: numb
     const distance = Math.max(node.box.distanceToPoint(at), 1);
     return (node.error * view.pixels) / (view.ortho ? 1 : distance);
   };
-  const want = (node: TileNode, priority: number) => void wanted.push([node, priority]);
+  const want = (node: TileNode, priority: number) => {
+    node.wanted = round;
+    wanted.push([node, priority]);
+  };
   const visit = (node: TileNode) => {
     measure(node, terrain);
     if (!view.frustum.intersectsBox(node.box)) return;

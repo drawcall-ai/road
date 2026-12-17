@@ -35,7 +35,7 @@ Ways cross only at junctions or on different levels: two ways crossing on the gr
 
 The ways near a junction blend onto one surface, so they meet without steps: a plane tilted through the ground around an intersection or roundabout, the ground itself along a ramp or turnout, or a level plane at the junction's `y`. On rough ground, where the ground under an intersection rises above its tilted plane, give it a `y`.
 
-- An intersection cuts its ways back around a plate with rounded corners, joining at most six ways. Two ways meeting head on just continue, so a long way can be split into several.
+- An intersection cuts its ways back around a plate with rounded corners, joining at most six ways.
 - A roundabout lays a ring around a kerbed island and cuts its ways back to it; with a single way, it is a turning circle.
 - A `ramp` joins exactly three ways: two through ways and a branch leaving or joining one of them. The branch continues the outermost strip of the through way opposite it, so give that way an extra lane ending at the junction for an exit, or starting there for an entry: `motorway({ extra: { from: [-320, -260] } })` widens one in, starting 320 m before its end. A hatched gore opens between the branch and the through way alongside it, which must have nothing outside its lanes until the gore has ended: `motorway({ shoulder: { from: [160, 220] } })` starts its hard shoulder after it. Lay the branch's first via point well off the through way, on the side it leaves to, and give it a `ramp({ side })` for that side. The junction's `branchRadius` sets the curve the branch leaves or joins with.
 - A `turnout` does the same for tracks: the branch continues the outermost track on its side from its middle.
@@ -89,7 +89,7 @@ Shadow maps draw what the camera's view drew. Any other render nested in the sce
 
 ## Stream, steer quality, and capture complete frames
 
-Tiles load as the view needs them, finer where their error would show, while coarser ones draw, paced for a phone. A tile that fails to load leaves its coarser parent drawing, is fetched again after a while, longer each time, and is reported as `roads.error` until it loads, or until no view holds it when its wait ends.
+Tiles load as the view needs them, finer where their error would show, while coarser ones draw, paced for a phone. A tile that fails to load leaves its coarser parent drawing, is fetched again after a while, longer each time, and is reported as `roads.error` until it loads, or until no view wants it when its wait ends.
 
 Lower `Roads.quality` together with `Lod.quality` as frame times grow, and raise them as they shrink.
 
