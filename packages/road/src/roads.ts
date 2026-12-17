@@ -244,7 +244,9 @@ export class Roads extends Object3D {
   private fail(reason: unknown): void {
     const error = reason instanceof Error ? reason : new Error(String(reason));
     this.failure = error;
+    // Its meshes and what draws its repeats, which hold the instances last placed.
     this.anchor.visible = false;
+    for (const repeat of this.repeats.values()) repeat.visible = false;
     this.item.fail();
     queueMicrotask(() => {
       throw error;

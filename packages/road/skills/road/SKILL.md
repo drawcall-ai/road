@@ -72,7 +72,7 @@ for (const repeat of roads.repeats.values()) {
 
 The finest tiles, and with them repeats, gores and extrusions, load within about as many metres of the camera as the canvas is CSS pixels tall, at `Roads.quality` 1 and a 55° field of view, where an 8 m mast spans some 8 pixels: draw objects at that size, as a Lod's coarsest level does, rather than expect them farther out.
 
-Model each object standing at its origin, its front along -z and its +x to the way's right; an arm reaching over the way from the right side extends along -x. An `InstancedMesh` with `count` set to `repeat.count` draws every instance and culls nothing, cleared instances at scale 0; prefer a Lod, which culls by cluster and draws only live instances.
+Model each object standing at its origin, its front along -z and its +x to the way's right; an arm reaching over the way from the right side extends along -x. An `InstancedMesh` with `count` set to `repeat.count` and `frustumCulled` off draws every instance, cleared instances at scale 0; prefer a Lod, which culls by cluster and draws only live instances.
 
 ## Materials
 

@@ -1,17 +1,12 @@
 import { afterAll, expect, it, vi } from "vitest";
 import { ivec2, textureLoad, vec2 } from "three/tsl";
 import { DataTexture, FloatType, RedFormat } from "three/webgpu";
-import { bake } from "../../src/bake/index.js";
-import type { IndexFile } from "../../src/format.js";
-import { Buffers, DRAWS, drawIndex } from "../../src/gpu/buffers.js";
+import { DRAWS } from "../../src/gpu/buffers.js";
 import { cullPass, cullRegions, drawsPass } from "../../src/gpu/cull.js";
 import { livePass, placePass, planesPass } from "../../src/gpu/prepare.js";
-import { isResident, TileStore } from "../../src/gpu/tiles.js";
-import { RoadRepeat } from "../../src/repeats.js";
 import type { Terrain } from "../../src/terrain.js";
-import { tileTree, type TileNode } from "../../src/stream/tree.js";
-import { town } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
+import { bakedTown } from "./town.js";
 
 const gpu = await headless();
 afterAll(() => gpu.dispose());
@@ -25,21 +20,10 @@ const textured: Terrain = {
 };
 
 it("culls and places with a terrain read from a texture", async () => {
-  const outputs = bake(town());
-  const index: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
-  const buffers = new Buffers(index, textured);
-  const repeats = index.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), 1, extent));
-  const tiles = new TileStore(buffers, repeats);
-  const leaves: TileNode[] = [];
-  const gather = (node: TileNode): void => {
-    if (node.level === index.grid.leaves && outputs[node.name]) leaves.push(node);
-    node.children.forEach(gather);
-  };
-  gather(tileTree(index));
-  const leaf = leaves.sort((a, b) => (outputs[b.name]?.byteLength ?? 0) - (outputs[a.name]?.byteLength ?? 0))[0];
+  const { buffers, repeats, tiles, leaves, add, dispose } = bakedTown(textured, 1);
+  const [leaf] = leaves;
   if (!leaf) throw new Error("no leaf");
-  const resident = tiles.add(outputs[leaf.name] ?? new Uint8Array(), leaf.origin, leaf.box);
-  if (!isResident(resident)) throw new Error(`the tile did not fit: ${JSON.stringify(resident)}`);
+  const resident = add(leaf);
   const camera = [leaf.origin[0], 50, leaf.origin[1]] as const;
   tiles.show(resident, true, [camera[0], camera[2]]);
   tiles.commit();
@@ -65,12 +49,12 @@ it("culls and places with a terrain read from a texture", async () => {
     await gpu.renderer.computeAsync(cullPass(buffers), cullRegions(buffers));
     await gpu.renderer.computeAsync(drawsPass(buffers), 1);
     const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
-    const strips = DRAWS.filter((draw) => draw.startsWith("strips")).reduce((sum, draw) => sum + (args[drawIndex(draw) * 4 + 1] ?? 0), 0);
+    const strips = DRAWS.reduce((sum, { kind }, d) => sum + (kind === "strips" ? (args[d * 4 + 1] ?? 0) : 0), 0);
     expect(strips).toBeGreaterThan(0);
     expect(lamps).toBeGreaterThan(0);
     expect(errors).not.toHaveBeenCalled();
   } finally {
     errors.mockRestore();
-    buffers.dispose();
+    dispose();
   }
 });

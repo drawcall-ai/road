@@ -171,8 +171,7 @@ export function drawsPass(buffers: Buffers): ComputeNode {
   const args = storage(buffers.args, "uint", 0).setName("roadArgs");
   return Fn(() => {
     If(instanceIndex.equal(0), () => {
-      for (const draw of DRAWS) {
-        const d = drawIndex(draw);
+      for (let d = 0; d < DRAWS.length; d++) {
         const held = atomicLoad(counts.element(d)).toVar();
         const capacity = uint(buffers.capacities[d] ?? 0);
         args.element(d * 4 + 1).assign(select(held.lessThan(capacity), held, capacity));
@@ -185,12 +184,12 @@ export function drawsPass(buffers: Buffers): ComputeNode {
 /** The first entry of `draw`'s list. */
 function startOf(buffers: Buffers, draw: Node<"uint">): Node<"uint"> {
   let node: Node<"uint"> = uint(0);
-  for (const name of DRAWS) node = select(draw.equal(drawIndex(name)), uint(buffers.starts[drawIndex(name)] ?? 0), node);
+  buffers.starts.forEach((start, d) => (node = select(draw.equal(d), uint(start), node)));
   return node;
 }
 
 function capacityOf(buffers: Buffers, draw: Node<"uint">): Node<"uint"> {
   let node: Node<"uint"> = uint(0);
-  for (const name of DRAWS) node = select(draw.equal(drawIndex(name)), uint(buffers.capacities[drawIndex(name)] ?? 0), node);
+  buffers.capacities.forEach((capacity, d) => (node = select(draw.equal(d), uint(capacity), node)));
   return node;
 }

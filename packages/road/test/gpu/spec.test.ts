@@ -3,17 +3,13 @@ import { float, Fn, If, instanceIndex, storage, uint, vec4 } from "three/tsl";
 import { StorageBufferAttribute, type Node } from "three/webgpu";
 import { Alignment } from "../../src/alignment/alignment.js";
 import { finestWays } from "../../src/align.js";
-import { bake } from "../../src/bake/index.js";
-import { SEGMENT, type IndexFile } from "../../src/format.js";
-import { tileTree, type TileNode } from "../../src/stream/tree.js";
-import { Buffers, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
-import { RoadRepeat } from "../../src/repeats.js";
-import { isResident, TileStore } from "../../src/gpu/tiles.js";
+import { SEGMENT } from "../../src/format.js";
 import { planesPass } from "../../src/gpu/prepare.js";
 import { segmentOf, wayOf } from "../../src/gpu/records.js";
 import { dropOf, frameAt, kindAt, raiseOf, sample } from "../../src/gpu/alignment.js";
-import { terrain, town } from "../fixtures/town.js";
+import { terrain } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
+import { bakedTown } from "./town.js";
 
 const gpu = await headless();
 afterAll(() => gpu.dispose());
@@ -27,29 +23,15 @@ const SAMPLES = [
 ] as const;
 
 it("evaluates the surface on the GPU as the CPU specification does", async () => {
-  const network = town();
-  const outputs = bake(network);
-  const index: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
-  const buffers = new Buffers(index, terrain);
-  const tiles = new TileStore(
-    buffers,
-    index.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), REPEAT_BLOCKS, extent)),
-  );
+  const { network, index, buffers, tiles, leaves, add, dispose } = bakedTown(terrain);
   const { grid } = index;
   const camera = [grid.x + grid.size / 2 + 31.5, 4, grid.z + grid.size / 2 - 17.25] as const;
   buffers.uniforms.camera.value.set(...camera);
   // Every leaf, so that ways meet every kind of junction.
-  const leaves: TileNode[] = [];
-  const gather = (node: TileNode): void => {
-    if (node.level === grid.leaves && outputs[node.name]) leaves.push(node);
-    node.children.forEach(gather);
-  };
-  gather(tileTree(index));
-  const residents = leaves.map(({ name, origin, box }) => {
-    const resident = tiles.add(outputs[name] ?? new Uint8Array(), origin, box);
-    if (!isResident(resident)) throw new Error(`a tile did not fit: ${JSON.stringify(resident)}`);
+  const residents = leaves.map((leaf) => {
+    const resident = add(leaf);
     tiles.show(resident, true, [camera[0], camera[2]]);
-    return { resident, origin };
+    return { resident, origin: leaf.origin };
   });
   tiles.commit();
   const work = tiles.takeWork();
@@ -111,5 +93,5 @@ it("evaluates the surface on the GPU as the CPU specification does", async () =>
     });
   }
   expect(blended).toBeGreaterThan(20);
-  buffers.dispose();
+  dispose();
 });

@@ -29,33 +29,44 @@ export const ENTRY = { strips: MAX_STRIPS + 1, flanks: 2, extrusions: MAX_EXTRUS
 /** A strips entry's index for the whole section as one ribbon. */
 export const MERGED = MAX_STRIPS;
 
-/** The indirect draws, in the order of their arguments and list regions. */
+/**
+ * The indirect draws, in the order of their arguments and list regions: what each draws, and for those along segments,
+ * the quads along a segment of its tessellation bucket.
+ */
 export const DRAWS = [
-  "strips0",
-  "strips1",
-  "strips2",
-  "flanks0",
-  "flanks1",
-  "flanks2",
-  "extrusions0",
-  "extrusions1",
-  "extrusions2",
-  "plates",
-  "skirts",
-  "gores",
+  { name: "strips0", kind: "strips", quads: QUADS[0] },
+  { name: "strips1", kind: "strips", quads: QUADS[1] },
+  { name: "strips2", kind: "strips", quads: QUADS[2] },
+  { name: "flanks0", kind: "flanks", quads: QUADS[0] },
+  { name: "flanks1", kind: "flanks", quads: QUADS[1] },
+  { name: "flanks2", kind: "flanks", quads: QUADS[2] },
+  { name: "extrusions0", kind: "extrusions", quads: QUADS[0] },
+  { name: "extrusions1", kind: "extrusions", quads: QUADS[1] },
+  { name: "extrusions2", kind: "extrusions", quads: QUADS[2] },
+  { name: "plates", kind: "plates", quads: 1 },
+  { name: "skirts", kind: "skirts", quads: 1 },
+  { name: "gores", kind: "gores", quads: 1 },
 ] as const;
-export type Draw = (typeof DRAWS)[number];
-export const drawIndex = (draw: Draw): number => DRAWS.indexOf(draw);
+type DrawEntry = (typeof DRAWS)[number];
+export type Draw = DrawEntry["name"];
+export const drawIndex = (draw: Draw): number => DRAWS.findIndex(({ name }) => name === draw);
 
 /** Vertices each instance of a draw has. */
-export function verticesOf(draw: Draw): number {
-  const quads = QUADS[Number(draw.at(-1))] ?? 0;
-  if (draw.startsWith("strips")) return quads * 6;
-  if (draw.startsWith("flanks")) return quads * 2 * 6;
-  if (draw.startsWith("extrusions")) return quads * MAX_FACES * 6;
-  if (draw === "plates") return MAX_ARMS * 3 * (1 + FILLET);
-  if (draw === "skirts") return MAX_ARMS * FILLET * 6;
-  return (GORE.points - 1) * 6;
+export function verticesOf({ kind, quads }: DrawEntry): number {
+  switch (kind) {
+    case "strips":
+      return quads * 6;
+    case "flanks":
+      return quads * 2 * 6;
+    case "extrusions":
+      return quads * MAX_FACES * 6;
+    case "plates":
+      return MAX_ARMS * 3 * (1 + FILLET);
+    case "skirts":
+      return MAX_ARMS * FILLET * 6;
+    case "gores":
+      return (GORE.points - 1) * 6;
+  }
 }
 
 export class Buffers {
@@ -117,18 +128,17 @@ export class Buffers {
     // flanks and its extrusions, each in one bucket.
     const segments = this.segments.capacity;
     const { strips, extrusions } = index.largest;
-    for (const draw of DRAWS) {
-      const capacity = draw.startsWith("strips")
-        ? segments * strips
-        : draw.startsWith("flanks")
-          ? segments * ENTRY.flanks
-          : draw.startsWith("extrusions")
-            ? segments * extrusions
-            : draw === "gores"
-              ? this.gores.capacity
-              : this.junctions.capacity;
+    const capacityOf = {
+      strips: segments * strips,
+      flanks: segments * ENTRY.flanks,
+      extrusions: segments * extrusions,
+      plates: this.junctions.capacity,
+      skirts: this.junctions.capacity,
+      gores: this.gores.capacity,
+    };
+    for (const { kind } of DRAWS) {
       this.starts.push(this.capacities.reduce((sum, c) => sum + c, 0));
-      this.capacities.push(capacity);
+      this.capacities.push(capacityOf[kind]);
     }
     this.lists = new StorageBufferAttribute(new Uint32Array(this.capacities.reduce((sum, c) => sum + c, 0)), 1);
     this.args = new IndirectStorageBufferAttribute(new Uint32Array(DRAWS.flatMap((draw) => [verticesOf(draw), 0, 0, 0])), 1);

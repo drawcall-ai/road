@@ -1,36 +1,20 @@
 import { afterAll, expect, it } from "vitest";
-import { bake } from "../../src/bake/index.js";
-import { SEGMENT, WAY, type IndexFile } from "../../src/format.js";
-import { Buffers, DRAWS, drawIndex, REPEAT_BLOCKS } from "../../src/gpu/buffers.js";
+import { SEGMENT, WAY } from "../../src/format.js";
+import { DRAWS } from "../../src/gpu/buffers.js";
 import { cullPass, cullRegions, drawsPass } from "../../src/gpu/cull.js";
 import { planesPass } from "../../src/gpu/prepare.js";
-import { isResident, TileStore } from "../../src/gpu/tiles.js";
-import { RoadRepeat } from "../../src/repeats.js";
-import { tileTree, type TileNode } from "../../src/stream/tree.js";
-import { terrain, town } from "../fixtures/town.js";
+import { terrain } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
+import { bakedTown } from "./town.js";
 
 const gpu = await headless();
 afterAll(() => gpu.dispose());
 
 it("draws what a resident tile's records hold, and nothing of the records no tile owns", async () => {
-  const outputs = bake(town());
-  const index: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
-  const buffers = new Buffers(index, terrain);
-  const tiles = new TileStore(
-    buffers,
-    index.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), REPEAT_BLOCKS, extent)),
-  );
-  const leaves: TileNode[] = [];
-  const gather = (node: TileNode): void => {
-    if (node.level === index.grid.leaves && outputs[node.name]) leaves.push(node);
-    node.children.forEach(gather);
-  };
-  gather(tileTree(index));
-  const leaf = leaves.sort((a, b) => (outputs[b.name]?.byteLength ?? 0) - (outputs[a.name]?.byteLength ?? 0))[0];
+  const { buffers, tiles, leaves, add, dispose } = bakedTown(terrain);
+  const [leaf] = leaves;
   if (!leaf) throw new Error("no leaf");
-  const resident = tiles.add(outputs[leaf.name] ?? new Uint8Array(), leaf.origin, leaf.box);
-  if (!isResident(resident)) throw new Error(`the tile did not fit: ${JSON.stringify(resident)}`);
+  const resident = add(leaf);
   const camera = [leaf.origin[0], 50, leaf.origin[1]] as const;
   tiles.show(resident, true, [camera[0], camera[2]]);
   tiles.commit();
@@ -45,7 +29,7 @@ it("draws what a resident tile's records hold, and nothing of the records no til
   await gpu.renderer.computeAsync(cullPass(buffers), cullRegions(buffers));
   await gpu.renderer.computeAsync(drawsPass(buffers), 1);
   const args = new Uint32Array(await gpu.renderer.getArrayBufferAsync(buffers.args));
-  const drawn = (prefix: string) => DRAWS.filter((draw) => draw.startsWith(prefix)).reduce((sum, draw) => sum + (args[drawIndex(draw) * 4 + 1] ?? 0), 0);
+  const drawn = (prefix: (typeof DRAWS)[number]["kind"]) => DRAWS.reduce((sum, { kind }, d) => sum + (kind === prefix ? (args[d * 4 + 1] ?? 0) : 0), 0);
 
   // What the tile's records ask for: each segment's strips present, its flanks unless it is a ring's, its extrusions.
   const [first, count] = resident.ranges.segments;
@@ -67,5 +51,5 @@ it("draws what a resident tile's records hold, and nothing of the records no til
   expect(drawn("strips")).toBe(strips);
   expect(drawn("flanks")).toBe(flanks);
   expect(drawn("extrusions")).toBe(extrusions);
-  buffers.dispose();
+  dispose();
 });

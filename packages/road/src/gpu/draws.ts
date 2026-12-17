@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, type Material, type Object3D } from "three/webgpu";
 import { float, instanceIndex, select, storage, uniform } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { QUADS, drawIndex, verticesOf, type Buffers, type Draw } from "./buffers.js";
+import { DRAWS, drawIndex, verticesOf, type Buffers, type Draw } from "./buffers.js";
 
 // The meshes of a Roads: one per indirect draw, sharing a material per kind of surface, each pulling its instances from
 // its list and its vertices from the pools. What differs between the meshes of a material, the draw and its list, the
@@ -48,7 +48,9 @@ export function corner(vertex: Node<"uint">): { along: Node<"float">; across: No
 export function drawMeshes(buffers: Buffers, names: readonly Draw[], material: Material): Mesh[] {
   return names.map((name) => {
     const index = drawIndex(name);
-    const vertices = verticesOf(name);
+    const draw = DRAWS[index];
+    if (!draw) throw new Error(`Roads: no draw ${name}`);
+    const vertices = verticesOf(draw);
     // Vertices come from the pools: the attributes only give the pipeline its layout and three its counts.
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(vertices * 3), 3));
@@ -57,7 +59,7 @@ export function drawMeshes(buffers: Buffers, names: readonly Draw[], material: M
     const mesh = new Mesh(geometry, material);
     mesh.name = `road ${name}`;
     mesh.frustumCulled = false;
-    draws.set(mesh, { draw: index, start: buffers.starts[index] ?? 0, quads: QUADS[Number(name.at(-1))] ?? 1 });
+    draws.set(mesh, { draw: index, start: buffers.starts[index] ?? 0, quads: draw.quads });
     return mesh;
   });
 }

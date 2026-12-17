@@ -79,6 +79,8 @@ it("stops when another renderer draws it, reporting why outside the render, and 
   expect(roads.error?.message).toMatch(/another renders it/);
   expect(thrown).toEqual([roads.error]);
   expect(reported).toHaveLength(1);
+  // It draws nothing more, its repeats' last instances included.
+  expect([...roads.repeats.values()].every((repeat) => !repeat.visible)).toBe(true);
   expect(() => gpu.renderer.render(scene, camera)).not.toThrow();
   roads.dispose();
 });

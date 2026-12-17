@@ -2,42 +2,27 @@ import { afterAll, expect, it } from "vitest";
 import { Vector3 } from "three/webgpu";
 import { Alignment } from "../../src/alignment/alignment.js";
 import { finestWays } from "../../src/align.js";
-import { bake } from "../../src/bake/index.js";
-import { HEADER, SEGMENT, SPAN, type IndexFile } from "../../src/format.js";
-import { Buffers } from "../../src/gpu/buffers.js";
+import { HEADER, SEGMENT, SPAN } from "../../src/format.js";
 import { livePass, placePass, planesPass } from "../../src/gpu/prepare.js";
-import { isResident, TileStore, type Resident } from "../../src/gpu/tiles.js";
-import { RoadRepeat } from "../../src/repeats.js";
-import { tileTree, type TileNode } from "../../src/stream/tree.js";
-import { terrain, town } from "../fixtures/town.js";
+import { type Resident } from "../../src/gpu/tiles.js";
+import { type TileNode } from "../../src/stream/tree.js";
+import { terrain } from "../fixtures/town.js";
 import { headless } from "./renderer.js";
+import { bakedTown } from "./town.js";
 
 const gpu = await headless();
 afterAll(() => gpu.dispose());
 
 it("places a leaf's repeats where the CPU samples them, and clears them when another leaf takes the block", async () => {
-  const network = town();
-  const outputs = bake(network);
-  const index: IndexFile = JSON.parse(new TextDecoder().decode(outputs["index.json"]));
-  const buffers = new Buffers(index, terrain);
   // One block per repeat, so that the second leaf takes the first one's block.
-  const repeats = index.repeats.map(({ name, most, extent }) => new RoadRepeat(name, Math.max(most, 1), 1, extent));
-  const tiles = new TileStore(buffers, repeats);
+  const baked = bakedTown(terrain, 1);
+  const { network, buffers, repeats, tiles, add, bytes, dispose } = baked;
   const r = repeats.findIndex((repeat) => repeat.name === "lamp");
   const repeat = repeats[r];
   const cluster = repeat?.clusters[0];
   if (!repeat || !cluster) throw new Error("no lamps");
-  const instancesOf = (node: TileNode) => {
-    const bytes = (outputs[node.name] ?? new Uint8Array()).slice();
-    return new Uint32Array(bytes.buffer, HEADER.words * 4, repeats.length)[r] ?? 0;
-  };
-  const leaves: TileNode[] = [];
-  const gather = (node: TileNode): void => {
-    if (node.level === index.grid.leaves && outputs[node.name] && instancesOf(node) > 0) leaves.push(node);
-    node.children.forEach(gather);
-  };
-  gather(tileTree(index));
-  leaves.sort((a, b) => instancesOf(b) - instancesOf(a));
+  const instancesOf = (node: TileNode) => new Uint32Array(bytes(node).slice().buffer, HEADER.words * 4, repeats.length)[r] ?? 0;
+  const leaves = baked.leaves.filter((leaf) => instancesOf(leaf) > 0).sort((a, b) => instancesOf(b) - instancesOf(a));
   const [most, fewer] = [leaves[0], leaves.find((leaf) => instancesOf(leaf) < instancesOf(leaves[0] ?? leaf))];
   if (!most || !fewer) throw new Error("the town lacks leaves with different numbers of lamps");
 
@@ -61,11 +46,6 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
       matrices: new Float32Array(await gpu.renderer.getArrayBufferAsync(repeat.instanceMatrix)),
       live: new Uint32Array(await gpu.renderer.getArrayBufferAsync(cluster.liveCount.attribute))[cluster.liveCount.index] ?? 0,
     };
-  };
-  const add = (node: TileNode) => {
-    const resident = tiles.add(outputs[node.name] ?? new Uint8Array(), node.origin, node.box);
-    if (!isResident(resident)) throw new Error(`the leaf did not fit: ${JSON.stringify(resident)}`);
-    return resident;
   };
 
   const first = add(most);
@@ -122,6 +102,5 @@ it("places a leaf's repeats where the CPU samples them, and clears them when ano
   // Moving the origin moves the repeats' matrices at once, for the render already under way.
   tiles.rebase(new Vector3(1000, 0, -1000));
   expect(repeat.matrixWorld.elements.slice(12, 15)).toEqual([1000, 0, -1000]);
-  buffers.dispose();
-  for (const each of repeats) each.dispose();
+  dispose();
 });
